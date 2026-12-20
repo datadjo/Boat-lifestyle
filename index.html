@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nav">
+<meta name="theme-color" content="#0a2540">
+<title>Nav marine</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0a2540;--panel:rgba(10,37,64,.94);--ink:#fff;--mut:#9fb3c8;--btn:#173b61;--acc:#ff6b4a;--ok:#3ddc97}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#map{position:absolute;inset:0;background:#aad3df}
+#top{position:absolute;top:0;left:0;right:0;z-index:1000;padding:calc(env(safe-area-inset-top) + 6px) 10px 8px;background:var(--panel);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px;text-align:center}
+.v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.l{font-size:11px;color:var(--mut)}
+#pos{grid-column:1/-1;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#bar{position:absolute;bottom:0;left:0;right:0;z-index:1000;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);background:var(--panel);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+button{font:inherit;font-weight:600;font-size:14px;color:var(--ink);background:var(--btn);border:0;border-radius:10px;min-height:48px;padding:4px 6px}
+button.on{background:var(--acc)}
+button.rec{background:var(--ok);color:#06281a}
+#panel{position:absolute;left:8px;right:8px;z-index:1001;bottom:calc(env(safe-area-inset-bottom) + 74px);max-height:45vh;overflow:auto;background:var(--panel);border-radius:12px;padding:12px;display:none}
+#panel.open{display:block}
+#panel h3{margin:0 0 6px;font-size:15px}
+#panel table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:10px}
+#panel td,#panel th{padding:4px;border-bottom:1px solid #24496f;text-align:left}
+#panel th{color:var(--mut);font-weight:500}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.note{font-size:11px;color:var(--mut);margin:8px 0 0}
+#hint,#toast{position:absolute;left:50%;transform:translateX(-50%);z-index:1002;background:var(--acc);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap;display:none}
+#hint{top:calc(env(safe-area-inset-top) + 92px)}
+#toast{top:calc(env(safe-area-inset-top) + 130px);background:#222;white-space:normal;max-width:90vw;text-align:center}
+.wp{background:var(--acc);color:#fff;border:2px solid #fff;border-radius:50%;text-align:center;line-height:20px;font-weight:700;font-size:12px}
+.wp.next{background:#ffd23f;color:#222}
+.boat{transition:transform .3s}
+.leaflet-control-attribution{font-size:9px}
+.leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 66px)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <div><div class="v" id="sog">--</div><div class="l">Vitesse (nds)</div></div>
+  <div><div class="v" id="cog">---</div><div class="l">Cap fond</div></div>
+  <div><div class="v" id="dtw">--</div><div class="l" id="dtwl">Prochain point</div></div>
+  <div id="pos">En attente du GPS…</div>
+</div>
+
+<div id="hint">Touche la carte pour ajouter un point</div>
+<div id="toast"></div>
+
+<div id="panel">
+  <h3>Route</h3>
+  <div id="legs"></div>
+  <div class="acts">
+    <button id="undo">Retirer dernier point</button>
+    <button id="clrRoute">Effacer la route</button>
+  </div>
+  <h3>Trace</h3>
+  <div id="trk"></div>
+  <div class="acts">
+    <button id="clrTrack">Effacer la trace</button>
+    <button id="gpx">Exporter GPX</button>
+  </div>
+  <p class="note">Cartes © OpenStreetMap et OpenSeaMap. Aide à la navigation non certifiée : ne remplace ni les cartes officielles ni l'électronique du bord. Les points de route peuvent être déplacés en les faisant glisser.</p>
+</div>
+
+<div id="bar">
+  <button id="bCenter" class="on">Centrer</button>
+  <button id="bRoute">Route</button>
+  <button id="bTrack">Trace</button>
+  <button id="bInfo">Infos</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem('nav_' + k)); return v ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nav_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---- Calculs (milles nautiques) ----
+const R = 3440.065;
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+function dist(a, b) {
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function brg(a, b) {
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+const f3 = b => String(Math.round(b) % 360).padStart(3, '0') + '°';
+const nm = d => d < 10 ? d.toFixed(2) : d.toFixed(1);
+function dm(v, p, n) {
+  const a = Math.abs(v); let d = Math.floor(a); let m = (a - d) * 60;
+  if (m >= 59.9995) { d += 1; m = 0; }
+  return d + '°' + m.toFixed(3).padStart(6, '0') + "'" + (v >= 0 ? p : n);
+}
+
+// ---- Carte ----
+const view = store.get('view', { c: [46.5, -2.5], z: 6 });
+const map = L.map('map', { zoomControl: false }).setView(view.c, view.z);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSeaMap' }).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.lat, c.lng], z: map.getZoom() }); });
+
+// ---- État ----
+let me = null, cog = null, follow = true, routeMode = false, nextIdx = 0;
+let route = store.get('route', []);
+let track = store.get('track', []);
+let rec = store.get('rec', false);
+let boat = null, accCircle = null;
+
+const routeLine = L.polyline([], { color: '#ff6b4a', weight: 3, dashArray: '8 6' }).addTo(map);
+const navLine = L.polyline([], { color: '#ffd23f', weight: 2, dashArray: '2 6' }).addTo(map);
+const wpLayer = L.layerGroup().addTo(map);
+const trackLine = L.polyline(track.map(p => [p[0], p[1]]), { color: '#1fae6f', weight: 3 }).addTo(map);
+
+function toast(t, ms = 3500) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', ms); }
+
+// ---- Route ----
+function drawRoute() {
+  wpLayer.clearLayers();
+  routeLine.setLatLngs(route);
+  route.forEach((p, i) => {
+    const m = L.marker(p, {
+      draggable: true,
+      icon: L.divIcon({ className: 'wp' + (i === nextIdx && me ? ' next' : ''), html: String(i + 1), iconSize: [24, 24], iconAnchor: [12, 12] })
+    }).addTo(wpLayer);
+    m.on('dragend', () => { const ll = m.getLatLng(); route[i] = [ll.lat, ll.lng]; saveRoute(); });
+  });
+  renderPanel();
+  updateNav();
+}
+function saveRoute() { store.set('route', route); if (nextIdx > route.length) nextIdx = route.length; drawRoute(); }
+
+map.on('click', e => {
+  if (!routeMode) return;
+  route.push([e.latlng.lat, e.latlng.lng]);
+  saveRoute();
+});
+
+// ---- Panneau ----
+function renderPanel() {
+  if (!route.length) {
+    $('legs').innerHTML = '<p class="note">Aucune route. Appuie sur « Route » puis touche la carte pour poser des points.</p>';
+  } else {
+    let total = 0, rows = '';
+    for (let i = 0; i < route.length; i++) {
+      const p = route[i];
+      let leg = '';
+      if (i > 0) { const d = dist(route[i - 1], p); total += d; leg = `<td>${f3(brg(route[i - 1], p))}</td><td>${nm(d)}</td>`; }
+      else leg = '<td>—</td><td>—</td>';
+      rows += `<tr><td>${i + 1}</td><td>${dm(p[0], 'N', 'S')}<br>${dm(p[1], 'E', 'W')}</td>${leg}</tr>`;
+    }
+    $('legs').innerHTML = `<table><tr><th>#</th><th>Position</th><th>Cap</th><th>NM</th></tr>${rows}</table><p class="note">Distance totale : <b>${nm(total)} NM</b></p>`;
+  }
+  let td = 0;
+  for (let i = 1; i < track.length; i++) td += dist(track[i - 1], track[i]);
+  $('trk').innerHTML = `<p class="note">${rec ? 'Enregistrement en cours. ' : ''}${track.length} points · ${nm(td)} NM parcourus</p>`;
+}
+
+// ---- Navigation vers le prochain point ----
+function updateNav() {
+  if (!me || !route.length) { $('dtw').textContent = '--'; $('dtwl').textContent = 'Prochain point'; navLine.setLatLngs([]); return; }
+  if (nextIdx >= route.length) { $('dtw').textContent = 'Arrivé'; $('dtwl').textContent = 'Fin de route'; navLine.setLatLngs([]); return; }
+  const t = route[nextIdx];
+  $('dtw').textContent = nm(dist(me.pt, t));
+  $('dtwl').textContent = `NM vers ${nextIdx + 1} · ${f3(brg(me.pt, t))}`;
+  navLine.setLatLngs([me.pt, t]);
+}
+
+// ---- GPS ----
+function boatIcon() {
+  return L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
+    html: '<div class="boat"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l7 19-7-4.5L5 21z" fill="#ff6b4a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>' });
+}
+function onPos(p) {
+  const c = p.coords, pt = [c.latitude, c.longitude];
+  let sog = (c.speed != null && c.speed >= 0) ? c.speed * 1.943844 : null;
+  let h = (c.heading != null && !isNaN(c.heading)) ? c.heading : null;
+  if (me) {
+    const d = dist(me.pt, pt), dt = (p.timestamp - me.t) / 3600000;
+    if (sog == null && dt > 0) sog = d / dt;
+    if (h == null && d > 0.005) h = brg(me.pt, pt);
+  }
+  if (h != null && (sog == null || sog > 0.5)) cog = h;
+  const first = !me;
+  me = { pt, t: p.timestamp };
+
+  $('sog').textContent = sog == null ? '--' : sog.toFixed(1);
+  $('cog').textContent = cog == null ? '---' : f3(cog);
+  $('pos').textContent = `${dm(pt[0], 'N', 'S')}  ${dm(pt[1], 'E', 'W')}  ±${Math.round(c.accuracy)} m`;
+
+  if (!boat) { boat = L.marker(pt, { icon: boatIcon(), interactive: false, zIndexOffset: 1000 }).addTo(map); accCircle = L.circle(pt, { radius: c.accuracy, color: '#ff6b4a', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
+  else { boat.setLatLng(pt); accCircle.setLatLng(pt).setRadius(c.accuracy); }
+  const el = boat.getElement()?.querySelector('.boat');
+  if (el) el.style.transform = `rotate(${cog ?? 0}deg)`;
+
+  if (first) map.setView(pt, Math.max(map.getZoom(), 13));
+  else if (follow) map.panTo(pt, { animate: true });
+
+  if (rec && (!track.length || dist(track[track.length - 1], pt) > 0.005)) {
+    track.push([+pt[0].toFixed(6), +pt[1].toFixed(6), p.timestamp]);
+    trackLine.addLatLng(pt);
+    store.set('track', track);
+  }
+
+  const before = nextIdx;
+  while (nextIdx < route.length && dist(pt, route[nextIdx]) < 0.03) nextIdx++;
+  if (nextIdx !== before) { toast(nextIdx >= route.length ? 'Dernier point atteint' : `Point ${before + 1} atteint`); drawRoute(); }
+  else updateNav();
+  if ($('panel').classList.contains('open')) renderPanel();
+}
+function onErr(e) {
+  if (e.code === 1) $('pos').textContent = 'Localisation refusée : Réglages › Confidentialité › Service de localisation › Safari.';
+  else $('pos').textContent = 'Signal GPS indisponible, nouvelle tentative…';
+}
+if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+else $('pos').textContent = 'GPS non disponible sur cet appareil.';
+
+// ---- Boutons ----
+function setFollow(v) { follow = v; $('bCenter').classList.toggle('on', v); }
+map.on('dragstart', () => setFollow(false));
+$('bCenter').onclick = () => { setFollow(true); if (me) map.setView(me.pt, Math.max(map.getZoom(), 13)); else toast('Position GPS pas encore disponible'); };
+$('bRoute').onclick = () => {
+  routeMode = !routeMode;
+  $('bRoute').classList.toggle('on', routeMode);
+  $('hint').style.display = routeMode ? 'block' : 'none';
+  if (routeMode) setFollow(false);
+};
+function setRec(v) { rec = v; store.set('rec', v); $('bTrack').classList.toggle('rec', v); $('bTrack').textContent = v ? 'Stop trace' : 'Trace'; renderPanel(); }
+$('bTrack').onclick = () => { setRec(!rec); toast(rec ? 'Enregistrement de la trace démarré' : 'Trace arrêtée'); };
+$('bInfo').onclick = () => { const o = $('panel').classList.toggle('open'); $('bInfo').classList.toggle('on', o); if (o) renderPanel(); };
+$('undo').onclick = () => { route.pop(); saveRoute(); };
+$('clrRoute').onclick = () => { if (route.length && confirm('Effacer toute la route ?')) { route = []; nextIdx = 0; saveRoute(); } };
+$('clrTrack').onclick = () => { if (track.length && confirm('Effacer la trace ?')) { track = []; trackLine.setLatLngs([]); store.set('track', track); renderPanel(); } };
+
+function gpx() {
+  let x = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav marine" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  if (route.length) x += '<rte><name>Route</name>\n' + route.map((p, i) => `<rtept lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"><name>WP${i + 1}</name></rtept>`).join('\n') + '\n</rte>\n';
+  if (track.length) x += '<trk><name>Trace</name><trkseg>\n' + track.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] ? `<time>${new Date(p[2]).toISOString()}</time>` : ''}</trkpt>`).join('\n') + '\n</trkseg></trk>\n';
+  return x + '</gpx>\n';
+}
+$('gpx').onclick = async () => {
+  if (!route.length && !track.length) { toast('Rien à exporter'); return; }
+  const blob = new Blob([gpx()], { type: 'application/gpx+xml' });
+  try {
+    const file = new File([blob], 'navigation.gpx', { type: 'application/gpx+xml' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Navigation' }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'navigation.gpx';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+// ---- Garder l'écran allumé ----
+let wl = null;
+async function wake() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
+document.addEventListener('click', wake);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+
+setRec(rec);
+drawRoute();
+}
+</script>
+</body>
+</html>
