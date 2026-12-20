@@ -17,7 +17,8 @@
 :root{--bg:#0a2540;--panel:rgba(10,37,64,.95);--ink:#fff;--mut:#9fb3c8;--btn:#173b61;--line:#24496f;--acc:#ff6b4a;--ok:#3ddc97;--warn:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#map{position:absolute;inset:0;background:#aad3df}
+#map{position:absolute;inset:0;background:#aad3df;-webkit-touch-callout:none}
+.pi b{font-variant-numeric:tabular-nums}.pi .sec{margin-top:6px;padding-top:6px;border-top:1px solid #ddd}.pi button{min-height:40px;font-size:13px;margin-top:8px;width:100%}
 #top{position:absolute;top:0;left:0;right:0;z-index:1000;padding:calc(env(safe-area-inset-top) + 6px) 10px 8px;background:var(--panel);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px;text-align:center}
 .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .l{font-size:11px;color:var(--mut)}
@@ -53,6 +54,14 @@ svg.tide{width:100%;height:70px;display:block}
 #alarm.on{display:flex;animation:blink 1s infinite}
 #alarm button{background:#fff;color:#d62828;font-size:18px;padding:12px 24px}
 @keyframes blink{50%{background:rgba(120,0,0,.9)}}
+#cross{position:absolute;z-index:998;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;display:none}
+#crossBar{position:absolute;z-index:998;left:50%;top:calc(50% + 30px);transform:translateX(-50%);display:none;align-items:center;gap:6px;background:var(--panel);border-radius:12px;padding:5px 5px 5px 10px;max-width:calc(100vw - 16px)}
+body.cross #cross{display:block}body.cross #crossBar{display:flex}
+#crossTxt{font-size:12px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+#crossBar button{min-height:40px;padding:4px 10px;flex:none}
+#crossAdd{display:none}body.routing #crossAdd{display:block}
+#crossBtn{position:absolute;z-index:1000;right:10px;top:calc(env(safe-area-inset-top) + 164px);width:50px;height:50px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+body.cross #crossBtn{background:var(--acc)}
 #legend{position:absolute;z-index:999;left:8px;top:calc(env(safe-area-inset-top) + 96px);background:var(--panel);border-radius:10px;padding:6px 8px;font-size:12px;display:none}
 #legend.on{display:block}
 #legend div{display:flex;align-items:center;gap:6px;line-height:1.6}
@@ -81,8 +90,11 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
 </div>
 
 <div id="legend"></div>
+<div id="cross" aria-hidden="true"><svg viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="22" cy="22" r="9" fill="none" stroke="#d62828" stroke-width="2"/><path d="M22 2v11M22 31v11M2 22h11M31 22h11" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M22 2v11M22 31v11M2 22h11M31 22h11" stroke="#d62828" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="22" r="1.6" fill="#d62828"/></svg></div>
+<div id="crossBar"><div id="crossTxt">—</div><button id="crossAdd">+ Point</button><button id="crossInfo">Détail</button></div>
+<button id="crossBtn" aria-label="Afficher ou masquer le viseur"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <button id="mobBtn" aria-label="Homme à la mer">MOB</button>
-<div id="hint">Touche la carte pour ajouter un point</div>
+<div id="hint">Touche la carte ou « + Point » du viseur</div>
 <div id="toast"></div>
 <div id="alarm"><div id="alarmTxt">Alarme</div><button id="alarmOff">Arrêter l'alarme</button></div>
 
@@ -95,10 +107,12 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
   <div class="row"><label for="lySat">Fond satellite</label><input type="checkbox" id="lySat"></div>
   <div class="row"><label for="lySea">Balises, dangers, ports (OpenSeaMap)</label><input type="checkbox" id="lySea"></div>
   <div class="row"><label for="lyDepth">Profondeurs</label>
-    <select id="lyDepth"><option value="none">Masquées</option><option value="zones">Zones de sonde</option><option value="full">Dégradé complet</option></select></div>
+    <select id="lyDepth"><option value="none">Masquées</option><option value="chart">Style carte marine</option><option value="zones">Zones colorées</option><option value="full">Dégradé complet</option></select></div>
   <div class="row"><label for="lyDanger">Points dangereux (roches, épaves, obstructions)</label><input type="checkbox" id="lyDanger"></div>
-  <div class="row"><label for="lyIso">Lignes de sonde (isobathes)</label><input type="checkbox" id="lyIso"></div>
-  <p class="note">Touche la carte (hors mode Route) pour connaître la profondeur à cet endroit. Les points dangereux s'affichent à partir d'un zoom suffisant (zone de quelques milles).</p>
+  <div class="row"><label for="lyIso">Lignes de sonde (2, 5, 10, 20, 30, 50, 100 m)</label><input type="checkbox" id="lyIso"></div>
+  <div class="row"><label for="lyWreck">Épaves et obstructions (SHOM officiel)</label><input type="checkbox" id="lyWreck"></div>
+  <div class="row"><label for="lyBuoy">Balisage (SHOM officiel)</label><input type="checkbox" id="lyBuoy"></div>
+  <p class="note">Touche la carte (hors mode Route) pour la profondeur ; le <b>viseur</b> au centre (bouton rond à droite) suit la carte : « Détail » donne la fiche complète du point visé (profondeur, vent, mer, marée, dangers). Les points dangereux s'affichent à partir d'un zoom suffisant (zone de quelques milles).</p>
 
   <h3>Sécurité</h3>
   <div class="row"><label for="shallow">Alerte faible profondeur</label>
@@ -118,7 +132,7 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
   <div class="acts"><button id="clrTrack">Effacer la trace</button><button id="gpx">Exporter GPX</button></div>
 
   <p class="note" id="ver"></p>
-  <p class="note">Cartes © OpenStreetMap, OpenSeaMap, EMODnet Bathymetry, Esri. Météo et marée : Open-Meteo. Les profondeurs (maille d'environ 100 m) et la marée sont indicatives. Aide à la navigation non certifiée : ne remplace ni les cartes officielles, ni l'annuaire des marées, ni le sondeur du bord. L'écran doit rester allumé et l'appli ouverte pour que les alarmes fonctionnent.</p>
+  <p class="note">Cartes © OpenStreetMap, OpenSeaMap, EMODnet Bathymetry, Shom, Esri. Les lignes et teintes de profondeur sont calculées à partir d'une grille d'environ 100 m : plus grossières qu'une carte marine officielle. Météo et marée : Open-Meteo. Les profondeurs (maille d'environ 100 m) et la marée sont indicatives. Aide à la navigation non certifiée : ne remplace ni les cartes officielles, ni l'annuaire des marées, ni le sondeur du bord. L'écran doit rester allumé et l'appli ouverte pour que les alarmes fonctionnent.</p>
 </div>
 
 <div id="bar">
@@ -132,7 +146,7 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const APP_VERSION = '2026-12-20.4';
+const APP_VERSION = '2026-12-20.7';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('nav_' + k)); return v ?? d; } catch (e) { return d; } },
@@ -184,6 +198,23 @@ const L_sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/
 const L_depth = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean_multicolour', format: 'image/png', transparent: true, opacity: .55, attribution: '© EMODnet Bathymetry' });
 // Zones de sonde : palette personnalisée (valeurs négatives = profondeur)
 const ZONES = [[-1, '#e63946', 'moins de 1 m'], [-3, '#ff8c1a', '1 à 3 m'], [-5, '#ffd23f', '3 à 5 m'], [-10, '#8ecae6', '5 à 10 m'], [-20, '#3a86c8', '10 à 20 m']];
+const sld = (entries, op) => '<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>emodnet:mean</Name><UserStyle><FeatureTypeStyle><Rule><RasterSymbolizer><Opacity>' + op + '</Opacity><ColorMap type="intervals">'
+  + entries.map(([q, c, o]) => `<ColorMapEntry color="${c}" quantity="${q}"${o === 0 ? ' opacity="0"' : ''}/>`).join('') + '</ColorMap></RasterSymbolizer></Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>';
+const emod = (entries, op) => L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean', format: 'image/png', transparent: true, SLD_BODY: sld(entries, op), interpolations: 'bilinear', attribution: '© EMODnet Bathymetry' });
+// Style carte marine : bleus foncés près du bord, blanc au large
+const CHART = [[-2, '#3d9be9', '0 à 2 m'], [-5, '#79bdf2', '2 à 5 m'], [-10, '#acd5f7', '5 à 10 m'], [-20, '#d6eafb', '10 à 20 m']];
+const L_chart = emod([[-20, '#000000', 0], [-10, CHART[3][1]], [-5, CHART[2][1]], [-2, CHART[1][1]], [0, CHART[0][1]], [100000, '#000000', 0]], .85);
+// Lignes de sonde : bandes très fines autour de chaque profondeur (rendu lissé par le serveur)
+const LEVELS = [100, 50, 30, 20, 10, 5, 2];
+const lineEntries = [];
+LEVELS.forEach(l => { const d = Math.max(.12, l * .045); lineEntries.push([-(l + d), '#000000', 0], [-(l - d), l <= 5 ? '#1d4e89' : '#3a5f80']); });
+lineEntries.push([100000, '#000000', 0]);
+const L_iso = emod(lineEntries, .9);
+let isoOk = 0, isoErr = 0;
+L_iso.on('tileload', () => isoOk++);
+L_iso.on('tileerror', () => { if (++isoErr === 4 && !isoOk) toast('Lignes de sonde indisponibles pour le moment.', 4000); });
+L_chart.on('tileerror', () => { if (!L_chart._ok && ++zonesErr >= 4 && !zonesFallback) { zonesFallback = true; map.removeLayer(L_chart); L_depth.addTo(map); legend(); toast('Style carte marine indisponible : dégradé de profondeur affiché à la place.', 5000); } });
+L_chart.on('tileload', () => { L_chart._ok = true; });
 const SLD = '<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>emodnet:mean</Name><UserStyle><FeatureTypeStyle><Rule><RasterSymbolizer><Opacity>0.6</Opacity><ColorMap type="intervals">'
   + '<ColorMapEntry color="#000000" quantity="-20" opacity="0"/>'
   + ZONES.slice().reverse().map((z, k, a) => `<ColorMapEntry color="${z[1]}" quantity="${k < a.length - 1 ? a[k + 1][0] : 0}"/>`).join('')
@@ -199,11 +230,14 @@ L_zones.on('tileerror', () => {
 });
 function legend() {
   const el = $('legend');
-  if (layers.depth === 'zones' && !zonesFallback) { el.innerHTML = '<b>Profondeur</b>' + ZONES.map(z => `<div><i style="background:${z[1]}"></i>${z[2]}</div>`).join('') + '<div style="color:var(--mut)">sans la marée</div>'; el.classList.add('on'); }
+  if (layers.depth === 'chart' && !zonesFallback) { el.innerHTML = '<b>Profondeur</b>' + CHART.map(z => `<div><i style="background:${z[1]}"></i>${z[2]}</div>`).join('') + '<div><i style="background:#fff;border:1px solid #ccc"></i>plus de 20 m</div><div style="color:var(--mut)">sans la marée</div>'; el.classList.add('on'); }
+  else if (layers.depth === 'zones' && !zonesFallback) { el.innerHTML = '<b>Profondeur</b>' + ZONES.map(z => `<div><i style="background:${z[1]}"></i>${z[2]}</div>`).join('') + '<div style="color:var(--mut)">sans la marée</div>'; el.classList.add('on'); }
   else if (layers.depth !== 'none') { el.innerHTML = '<b>Profondeur</b><div><i style="background:linear-gradient(90deg,#d8f0ff,#08306b)"></i>faible → forte</div>'; el.classList.add('on'); }
   else el.classList.remove('on');
 }
-const L_iso = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:contours', format: 'image/png', transparent: true, attribution: '© EMODnet Bathymetry' });
+const SHOM = id => L.tileLayer(`https://services.data.shom.fr/INSPIRE/wmts?service=WMTS&request=GetTile&version=1.0.0&layer=${id}&style=normal&tilematrixset=3857&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/png`, { maxZoom: 19, maxNativeZoom: 17, minZoom: 1, attribution: '© Shom' });
+const L_wreck = SHOM('EPAVES_PYR-PNG_WLD_3857_WMTS');
+const L_buoy = SHOM('BALISAGE_PYR_PNG_3857_WMTS');
 const L_sea = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSeaMap' });
 L.control.scale({ imperial: false }).addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.lat, c.lng], z: map.getZoom() }); });
@@ -211,18 +245,22 @@ map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.l
 const layers = store.get('layers', { sat: false, sea: true, depth: 'none', iso: false, danger: true });
 if (layers.depth === true) layers.depth = 'zones'; if (layers.depth === false || layers.depth == null) layers.depth = 'none';
 if (layers.danger == null) layers.danger = true;
+if (!store.get('layersV7', false)) { if (layers.depth === 'none') layers.depth = 'chart'; layers.iso = true; store.set('layersV7', true); }
 function applyLayers() {
-  [L_osm, L_sat, L_depth, L_zones, L_iso, L_sea].forEach(l => map.removeLayer(l));
+  [L_osm, L_sat, L_depth, L_zones, L_chart, L_iso, L_sea, L_wreck, L_buoy].forEach(l => map.removeLayer(l));
   (layers.sat ? L_sat : L_osm).addTo(map);
-  if (layers.depth === 'full' || (layers.depth === 'zones' && zonesFallback)) L_depth.addTo(map);
+  if (layers.depth === 'full' || (layers.depth !== 'none' && zonesFallback)) L_depth.addTo(map);
   else if (layers.depth === 'zones') L_zones.addTo(map);
+  else if (layers.depth === 'chart') L_chart.addTo(map);
+  if (layers.wreck) L_wreck.addTo(map);
+  if (layers.buoy) L_buoy.addTo(map);
   if (layers.iso) L_iso.addTo(map);
   if (layers.sea) L_sea.addTo(map);
   store.set('layers', layers);
   legend();
   if (typeof dangerLayer !== 'undefined') { if (layers.danger) { dangerLayer.addTo(map); loadDangers(); } else map.removeLayer(dangerLayer); }
 }
-[['lySat', 'sat'], ['lySea', 'sea'], ['lyIso', 'iso'], ['lyDanger', 'danger']].forEach(([id, k]) => {
+[['lySat', 'sat'], ['lySea', 'sea'], ['lyIso', 'iso'], ['lyDanger', 'danger'], ['lyWreck', 'wreck'], ['lyBuoy', 'buoy']].forEach(([id, k]) => {
   $(id).checked = layers[k];
   $(id).onchange = () => { layers[k] = $(id).checked; applyLayers(); };
 });
@@ -281,7 +319,9 @@ async function depthAt(p) {
   return out;
 }
 
+let suppressClick = 0;
 map.on('click', async e => {
+  if (Date.now() < suppressClick) return;
   const p = [e.latlng.lat, e.latlng.lng];
   if (routeMode) { route.push(p); saveRoute(); return; }
   let head = `<b>${dm(p[0], 'N', 'S')}<br>${dm(p[1], 'E', 'W')}</b>`;
@@ -532,6 +572,7 @@ function onPos(p) {
   checkAnchor(c.accuracy);
   checkShallow();
   checkDanger();
+  crossUpdate(false);
   if ($('menu').classList.contains('open')) renderMenu();
 }
 function onErr(e) {
@@ -572,14 +613,21 @@ async function loadSea() {
   const where = me ? 'à ta position' : 'au centre de la carte';
   if (seaCache && Date.now() - seaCache.t < 15 * 60000 && dist(seaCache.p, p) < 3) return renderSea(seaCache, where);
   $('seaBody').innerHTML = '<p class="note">Chargement des données mer et météo…</p>';
+  try { seaCache = await fetchSea(p); renderSea(seaCache, where); }
+  catch (e) { $('seaBody').innerHTML = '<p class="note">Impossible de charger les données (pas de réseau ?).</p>'; }
+}
+const seaPts = new Map();
+async function fetchSea(p) {
+  const key = p[0].toFixed(2) + ',' + p[1].toFixed(2);
+  const c = seaPts.get(key);
+  if (c && Date.now() - c.t < 15 * 60000) return c;
   const la = p[0].toFixed(4), lo = p[1].toFixed(4);
   const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&hourly=wave_height,wave_direction,wave_period,sea_level_height_msl,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timezone=auto&forecast_days=3&cell_selection=sea`;
   const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&wind_speed_unit=kn&timezone=auto&forecast_days=2`;
-  try {
-    const [m, w] = await Promise.all([fetch(mUrl).then(r => r.json()), fetch(wUrl).then(r => r.json())]);
-    seaCache = { t: Date.now(), p, m, w };
-    renderSea(seaCache, where);
-  } catch (e) { $('seaBody').innerHTML = '<p class="note">Impossible de charger les données (pas de réseau ?).</p>'; }
+  const [m, w] = await Promise.all([fetch(mUrl).then(r => r.json()), fetch(wUrl).then(r => r.json())]);
+  const out = { t: Date.now(), p, m, w };
+  seaPts.set(key, out);
+  return out;
 }
 // ---------- Recommandations ----------
 const PROFILES = {
@@ -589,7 +637,7 @@ const PROFILES = {
 };
 const beaufort = k => [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x) === -1 ? 12 : [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x);
 function angDiff(a, b) { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; }
-function advice(d) {
+function advice(d, onlyLevel) {
   const pk = store.get('profile', 'cruiser'), P = PROFILES[pk] || PROFILES.cruiser;
   const w = d.w.hourly, m = d.m.hourly || {}, mu = d.m.hourly_units || {};
   if (!w || !w.time) return '<p class="note">Pas assez de données pour des conseils.</p>';
@@ -635,6 +683,7 @@ function advice(d) {
     add(1, `Vent de ${Math.round(wind)} nds opposé à un courant de <b>${fr(cur)} nds</b> (seuils : vent ≥ 12 nds et courant ≥ 0,8 nd) : mer levée et clapot.`);
 
   const level = Math.max(...why.map(x => x.lvl));
+  if (onlyLevel) return { level, top: why.filter(x => x.lvl === level && level > 0).map(x => x.t) };
   // Conseils pratiques
   if (level === 2) tips.push('Reste au port ou rejoins un abri au plus vite.');
   if (level === 1) tips.push('Sortie pour équipage expérimenté, avec un abri de repli prévu sur ta route.');
@@ -711,6 +760,7 @@ $('bRoute').onclick = () => {
   routeMode = !routeMode;
   $('bRoute').classList.toggle('on', routeMode);
   $('hint').style.display = routeMode ? 'block' : 'none';
+  document.body.classList.toggle('routing', routeMode);
   if (routeMode) { setFollow(false); closePanels(); }
 };
 function setRec(v) { rec = v; store.set('rec', v); $('bTrack').classList.toggle('rec', v); $('bTrack').textContent = v ? 'Stop trace' : 'Trace'; renderMenu(); }
@@ -749,6 +799,94 @@ $('gpx').onclick = async () => {
   a.href = URL.createObjectURL(blob); a.download = 'navigation.gpx';
   document.body.appendChild(a); a.click(); a.remove();
 };
+
+// ---------- Appui long : fiche complète d'un point ----------
+async function pointInfo(ll) {
+  const p = [ll.lat, ll.lng];
+  const box = document.createElement('div');
+  box.className = 'pi';
+  let head = `<b>${dm(p[0], 'N', 'S')}<br>${dm(p[1], 'E', 'W')}</b>`;
+  if (me) head += `<br>${nm(dist(me.pt, p))} NM au ${f3(brg(me.pt, p))}` + (sog > 1 ? ` · ≈ ${Math.round(dist(me.pt, p) / sog * 60)} min à ${fr(sog)} nds` : '');
+  box.innerHTML = head + '<div class="sec" id="piBody">Chargement…</div><button id="piAdd">Ajouter à la route</button>';
+  const pop = L.popup({ maxWidth: 260 }).setLatLng(ll).setContent(box).openOn(map);
+  box.querySelector('#piAdd').onclick = () => { route.push(p); saveRoute(); map.closePopup(pop); toast(`Point ${route.length} ajouté à la route`); };
+
+  const [dep, sea] = await Promise.all([depthAt(p).catch(() => undefined), fetchSea(p).catch(() => null)]);
+  let h = '';
+  // Profondeur
+  if (dep === undefined) h += 'Profondeur : indisponible';
+  else if (!dep) h += 'Profondeur : pas de donnée';
+  else if (dep.depth <= 0) h += 'Profondeur : <b>terre ou estran</b>';
+  else h += `Profondeur : <b>≈ ${fr(dep.depth)} m</b>` + (dep.min != null && dep.min < dep.depth - .5 ? ` (mini ${fr(dep.min)} m)` : '') + ' <small>(sans la marée)</small>';
+  // Danger le plus proche
+  if (dangers.length) {
+    let best = null;
+    dangers.forEach(dg => { const d = dist(p, dg.pt); if (!best || d < best.d) best = { d, dg }; });
+    if (best && best.d < 1) h += `<br>Danger le plus proche : <b>${esc(best.dg.label)}</b> à ${meters(best.d)} m au ${f3(brg(p, best.dg.pt))}`;
+    else h += '<br>Aucun danger référencé à moins de 1 NM';
+  }
+  // Météo et mer
+  if (sea && sea.w.hourly) {
+    const w = sea.w.hourly, i = nearestIdx(w.time);
+    const m = sea.m.hourly || {}, mu = sea.m.hourly_units || {}, j = m.time ? m.time.indexOf(w.time[i]) : -1;
+    h += `<div class="sec">Vent : <b>${Math.round(w.wind_speed_10m[i])} nds</b> du ${card(w.wind_direction_10m[i])} (force ${beaufort(w.wind_speed_10m[i])}), rafales <b>${Math.round(w.wind_gusts_10m[i])} nds</b>`;
+    const k3 = Math.min(i + 3, w.time.length - 1);
+    h += `<br><small>Dans 3 h : ${Math.round(w.wind_speed_10m[k3])} nds ${card(w.wind_direction_10m[k3])}, rafales ${Math.round(w.wind_gusts_10m[k3])} nds</small>`;
+    if (j >= 0) {
+      if (m.wave_height?.[j] != null) h += `<br>Vagues : <b>${fr(m.wave_height[j])} m</b> du ${card(m.wave_direction[j])}, ${Math.round(m.wave_period[j])} s`;
+      const cur = unitToKn(m.ocean_current_velocity?.[j], mu.ocean_current_velocity);
+      if (cur != null) h += `<br>Courant : <b>${fr(cur)} nds</b> vers ${f3(m.ocean_current_direction[j])}`;
+      const lv = m.sea_level_height_msl;
+      if (lv?.[j] != null) {
+        const nx = lv[Math.min(j + 1, lv.length - 1)];
+        const ev = tideEvents(m.time, lv)[0];
+        h += `<br>Marée : <b>${lv[j] >= 0 ? '+' : ''}${fr(lv[j], 2)} m</b>, ${nx > lv[j] ? 'montante' : 'descendante'}` + (ev ? ` · ${ev.hi ? 'PM' : 'BM'} vers ${when(ev.t)}` : '');
+      }
+      if (m.sea_surface_temperature?.[j] != null) h += `<br>Eau : ${fr(m.sea_surface_temperature[j])} °C`;
+    }
+    h += '</div>';
+    const a = advice(sea, true);
+    if (a && typeof a === 'object') {
+      const C = ['#1fae6f', '#e0a800', '#d62828'], V = ['Conditions favorables', 'Prudence', 'Sortie déconseillée'];
+      h += `<div class="sec"><span style="display:inline-block;background:${C[a.level]};color:#fff;border-radius:6px;padding:2px 8px;font-weight:700">${V[a.level]}</span>`;
+      if (a.top.length) h += `<br><small>${a.top[0]}</small>`;
+      h += '</div>';
+    }
+  } else h += '<div class="sec">Météo et mer : indisponibles (réseau ?)</div>';
+  h += '<div class="sec"><small>Données indicatives (modèles et bases ouvertes), à recouper avec les sources officielles.</small></div>';
+  const body = box.querySelector('#piBody');
+  if (body) { body.innerHTML = h; pop.update(); }
+}
+
+// ---------- Viseur central ----------
+let crossDepthT = null, crossSeq = 0;
+function crossUpdate(withDepth) {
+  if (!document.body.classList.contains('cross')) return;
+  const c = map.getCenter(), p = [c.lat, c.lng];
+  let t = `${dm(p[0], 'N', 'S')} ${dm(p[1], 'E', 'W')}`;
+  let t2 = me ? `${nm(dist(me.pt, p))} NM au ${f3(brg(me.pt, p))}` : '';
+  const dEl = crossUpdate.depthTxt || '';
+  $('crossTxt').innerHTML = t + '<br>' + [t2, dEl].filter(Boolean).join(' · ');
+  if (withDepth) {
+    clearTimeout(crossDepthT);
+    const seq = ++crossSeq;
+    crossDepthT = setTimeout(async () => {
+      try {
+        const d = await depthAt(p);
+        if (seq !== crossSeq) return;
+        crossUpdate.depthTxt = !d ? 'prof. ?' : d.depth <= 0 ? 'terre' : `≈ ${fr(d.depth)} m`;
+      } catch (e) { crossUpdate.depthTxt = ''; }
+      crossUpdate(false);
+    }, 500);
+  }
+}
+map.on('move', () => { crossUpdate.depthTxt = '…'; crossUpdate(false); });
+map.on('moveend', () => crossUpdate(true));
+function setCross(v) { document.body.classList.toggle('cross', v); store.set('cross', v); if (v) crossUpdate(true); }
+$('crossBtn').onclick = () => setCross(!document.body.classList.contains('cross'));
+$('crossInfo').onclick = () => pointInfo(map.getCenter());
+$('crossAdd').onclick = () => { const c = map.getCenter(); route.push([c.lat, c.lng]); saveRoute(); toast(`Point ${route.length} ajouté`, 1500); };
+setCross(store.get('cross', true));
 
 // ---------- Mise à jour automatique ----------
 // Au démarrage et à chaque retour dans l'appli, on télécharge la page sans cache
