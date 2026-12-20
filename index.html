@@ -52,6 +52,11 @@ svg.tide{width:100%;height:70px;display:block}
 #alarm.on{display:flex;animation:blink 1s infinite}
 #alarm button{background:#fff;color:#d62828;font-size:18px;padding:12px 24px}
 @keyframes blink{50%{background:rgba(120,0,0,.9)}}
+#legend{position:absolute;z-index:999;left:8px;top:calc(env(safe-area-inset-top) + 96px);background:var(--panel);border-radius:10px;padding:6px 8px;font-size:12px;display:none}
+#legend.on{display:block}
+#legend div{display:flex;align-items:center;gap:6px;line-height:1.6}
+#legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.dg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .wp{background:var(--acc);color:#fff;border:2px solid #fff;border-radius:50%;text-align:center;line-height:20px;font-weight:700;font-size:12px}
 .wp.next{background:var(--warn);color:#222}
 .boat{transition:transform .3s}
@@ -74,6 +79,7 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
   <div id="pos">En attente du GPS…</div>
 </div>
 
+<div id="legend"></div>
 <button id="mobBtn" aria-label="Homme à la mer">MOB</button>
 <div id="hint">Touche la carte pour ajouter un point</div>
 <div id="toast"></div>
@@ -87,13 +93,17 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
   <h3>Couches de la carte</h3>
   <div class="row"><label for="lySat">Fond satellite</label><input type="checkbox" id="lySat"></div>
   <div class="row"><label for="lySea">Balises, dangers, ports (OpenSeaMap)</label><input type="checkbox" id="lySea"></div>
-  <div class="row"><label for="lyDepth">Profondeurs en couleur</label><input type="checkbox" id="lyDepth"></div>
+  <div class="row"><label for="lyDepth">Profondeurs</label>
+    <select id="lyDepth"><option value="none">Masquées</option><option value="zones">Zones de sonde</option><option value="full">Dégradé complet</option></select></div>
+  <div class="row"><label for="lyDanger">Points dangereux (roches, épaves, obstructions)</label><input type="checkbox" id="lyDanger"></div>
   <div class="row"><label for="lyIso">Lignes de sonde (isobathes)</label><input type="checkbox" id="lyIso"></div>
-  <p class="note">Touche la carte (hors mode Route) pour connaître la profondeur à cet endroit.</p>
+  <p class="note">Touche la carte (hors mode Route) pour connaître la profondeur à cet endroit. Les points dangereux s'affichent à partir d'un zoom suffisant (zone de quelques milles).</p>
 
   <h3>Sécurité</h3>
   <div class="row"><label for="shallow">Alerte faible profondeur</label>
     <select id="shallow"><option value="0">Désactivée</option><option value="2">2 m</option><option value="3">3 m</option><option value="5">5 m</option><option value="10">10 m</option></select></div>
+  <div class="row"><label for="dangerR">Alerte danger proche</label>
+    <select id="dangerR"><option value="0">Désactivée</option><option value="100">100 m</option><option value="200">200 m</option><option value="500">500 m</option></select></div>
   <div class="row"><label for="anchorR">Alarme de mouillage</label>
     <select id="anchorR"><option value="30">30 m</option><option value="50">50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></div>
   <div class="acts"><button id="anchorBtn">Mouiller ici</button><button id="mobClear">Effacer le MOB</button></div>
@@ -169,25 +179,52 @@ const map = L.map('map', { zoomControl: false }).setView(view.c, view.z);
 const L_osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
 const L_sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
 const L_depth = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean_multicolour', format: 'image/png', transparent: true, opacity: .55, attribution: '© EMODnet Bathymetry' });
+// Zones de sonde : palette personnalisée (valeurs négatives = profondeur)
+const ZONES = [[-1, '#e63946', 'moins de 1 m'], [-3, '#ff8c1a', '1 à 3 m'], [-5, '#ffd23f', '3 à 5 m'], [-10, '#8ecae6', '5 à 10 m'], [-20, '#3a86c8', '10 à 20 m']];
+const SLD = '<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld"><NamedLayer><Name>emodnet:mean</Name><UserStyle><FeatureTypeStyle><Rule><RasterSymbolizer><Opacity>0.6</Opacity><ColorMap type="intervals">'
+  + '<ColorMapEntry color="#000000" quantity="-20" opacity="0"/>'
+  + ZONES.slice().reverse().map((z, k, a) => `<ColorMapEntry color="${z[1]}" quantity="${k < a.length - 1 ? a[k + 1][0] : 0}"/>`).join('')
+  + '<ColorMapEntry color="#000000" quantity="100000" opacity="0"/></ColorMap></RasterSymbolizer></Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>';
+const L_zones = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean', format: 'image/png', transparent: true, SLD_BODY: SLD, attribution: '© EMODnet Bathymetry' });
+let zonesOk = 0, zonesErr = 0, zonesFallback = false;
+L_zones.on('tileload', () => zonesOk++);
+L_zones.on('tileerror', () => {
+  if (++zonesErr >= 4 && !zonesOk && !zonesFallback) {
+    zonesFallback = true; map.removeLayer(L_zones); L_depth.addTo(map); legend();
+    toast('Zones de sonde indisponibles : affichage du dégradé de profondeur à la place.', 5000);
+  }
+});
+function legend() {
+  const el = $('legend');
+  if (layers.depth === 'zones' && !zonesFallback) { el.innerHTML = '<b>Profondeur</b>' + ZONES.map(z => `<div><i style="background:${z[1]}"></i>${z[2]}</div>`).join('') + '<div style="color:var(--mut)">sans la marée</div>'; el.classList.add('on'); }
+  else if (layers.depth !== 'none') { el.innerHTML = '<b>Profondeur</b><div><i style="background:linear-gradient(90deg,#d8f0ff,#08306b)"></i>faible → forte</div>'; el.classList.add('on'); }
+  else el.classList.remove('on');
+}
 const L_iso = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:contours', format: 'image/png', transparent: true, attribution: '© EMODnet Bathymetry' });
 const L_sea = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSeaMap' });
 L.control.scale({ imperial: false }).addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.lat, c.lng], z: map.getZoom() }); });
 
-const layers = store.get('layers', { sat: false, sea: true, depth: false, iso: false });
+const layers = store.get('layers', { sat: false, sea: true, depth: 'none', iso: false, danger: true });
+if (layers.depth === true) layers.depth = 'zones'; if (layers.depth === false || layers.depth == null) layers.depth = 'none';
+if (layers.danger == null) layers.danger = true;
 function applyLayers() {
-  [L_osm, L_sat, L_depth, L_iso, L_sea].forEach(l => map.removeLayer(l));
+  [L_osm, L_sat, L_depth, L_zones, L_iso, L_sea].forEach(l => map.removeLayer(l));
   (layers.sat ? L_sat : L_osm).addTo(map);
-  if (layers.depth) L_depth.addTo(map);
+  if (layers.depth === 'full' || (layers.depth === 'zones' && zonesFallback)) L_depth.addTo(map);
+  else if (layers.depth === 'zones') L_zones.addTo(map);
   if (layers.iso) L_iso.addTo(map);
   if (layers.sea) L_sea.addTo(map);
   store.set('layers', layers);
+  legend();
+  if (typeof dangerLayer !== 'undefined') { if (layers.danger) { dangerLayer.addTo(map); loadDangers(); } else map.removeLayer(dangerLayer); }
 }
-[['lySat', 'sat'], ['lySea', 'sea'], ['lyDepth', 'depth'], ['lyIso', 'iso']].forEach(([id, k]) => {
+[['lySat', 'sat'], ['lySea', 'sea'], ['lyIso', 'iso'], ['lyDanger', 'danger']].forEach(([id, k]) => {
   $(id).checked = layers[k];
   $(id).onchange = () => { layers[k] = $(id).checked; applyLayers(); };
 });
-applyLayers();
+$('lyDepth').value = layers.depth;
+$('lyDepth').onchange = () => { layers.depth = $('lyDepth').value; applyLayers(); };
 
 // ---------- État ----------
 let me = null, cog = null, sog = null, follow = true, routeMode = false, nextIdx = 0;
@@ -369,6 +406,82 @@ async function checkShallow() {
   } catch (e) {}
 }
 
+// ---------- Points dangereux (OpenStreetMap / OpenSeaMap via Overpass) ----------
+const dangerLayer = L.layerGroup();
+let dangers = [], dangerBox = null, dangerBusy = false, dangerTimer = null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DTYPE = { rock: 'Roche', wreck: 'Épave', obstruction: 'Obstruction', buoy_isolated_danger: 'Bouée de danger isolé', beacon_isolated_danger: 'Balise de danger isolé' };
+const WLEVEL = { awash: "à fleur d'eau", covers: 'couvre et découvre avec la marée', submerged: 'toujours immergé', dry: 'toujours émergé', always_dry: 'toujours émergé', floating: 'flottant', part_submerged: 'partiellement immergé', floods: 'inondable' };
+function dangerIcon(level) {
+  const col = level === 'dry' || level === 'always_dry' ? '#ff8c1a' : '#e63946';
+  return L.divIcon({ className: 'dg', iconSize: [22, 22], iconAnchor: [11, 11],
+    html: `<svg viewBox="0 0 22 22" width="22" height="22"><path d="M11 1l10 10-10 10L1 11z" fill="${col}" stroke="#fff" stroke-width="1.5"/><path d="M11 5.5v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="16" r="1.4" fill="#fff"/></svg>` });
+}
+function drawDangers() {
+  dangerLayer.clearLayers();
+  dangers.forEach(dg => {
+    L.marker(dg.pt, { icon: dangerIcon(dg.level), zIndexOffset: 500 }).on('click', ev => {
+      L.DomEvent.stopPropagation(ev);
+      let h = `<b>${esc(dg.label)}</b>${dg.name ? '<br>' + esc(dg.name) : ''}`;
+      if (dg.levelTxt) h += '<br>' + esc(dg.levelTxt);
+      if (dg.sounding != null) h += `<br>Profondeur au-dessus : ≈ ${esc(fr(dg.sounding))} m`;
+      if (dg.cat) h += '<br>' + esc(dg.cat.replace(/_/g, ' '));
+      if (me) h += `<br>${nm(dist(me.pt, dg.pt))} NM au ${f3(brg(me.pt, dg.pt))}`;
+      L.popup().setLatLng(dg.pt).setContent(h).openOn(map);
+    }).addTo(dangerLayer);
+  });
+}
+async function loadDangers() {
+  if (!layers.danger || dangerBusy) return;
+  if (map.getZoom() < 11) { if (!dangerBox) toast('Zoome davantage pour voir les points dangereux', 2500); return; }
+  const b = map.getBounds();
+  if (dangerBox && dangerBox.contains(b)) return;
+  const pb = b.pad(.4), s = pb.getSouth().toFixed(4), w = pb.getWest().toFixed(4), n = pb.getNorth().toFixed(4), e = pb.getEast().toFixed(4);
+  const bb = `(${s},${w},${n},${e})`;
+  const q = `[out:json][timeout:25];(node["seamark:type"~"^(rock|wreck|obstruction|buoy_isolated_danger|beacon_isolated_danger)$"]${bb};way["seamark:type"~"^(rock|wreck|obstruction)$"]${bb};);out center 500;`;
+  dangerBusy = true;
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json();
+    dangers = (j.elements || []).map(el => {
+      const t = el.tags || {}, ty = t['seamark:type'];
+      const lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+      if (lat == null || lon == null) return null;
+      const lv = t[`seamark:${ty}:water_level`];
+      const snd = parseFloat(t[`seamark:${ty}:value_of_sounding`]);
+      return { pt: [lat, lon], label: DTYPE[ty] || 'Danger', name: t.name || t['seamark:name'] || '', level: lv, levelTxt: lv ? (WLEVEL[lv] || lv) : '', sounding: isNaN(snd) ? null : snd, cat: t[`seamark:${ty}:category`] || '' };
+    }).filter(Boolean);
+    dangerBox = pb;
+    drawDangers();
+    if (!dangers.length) toast('Aucun point dangereux référencé dans cette zone', 2500);
+  } catch (err) { toast('Points dangereux indisponibles pour le moment', 3000); }
+  dangerBusy = false;
+}
+map.on('moveend', () => { clearTimeout(dangerTimer); dangerTimer = setTimeout(loadDangers, 700); });
+applyLayers();
+
+let dangerR = store.get('dangerR', 0);
+$('dangerR').value = String(dangerR);
+$('dangerR').onchange = () => {
+  unlockAudio(); dangerR = +$('dangerR').value; store.set('dangerR', dangerR);
+  if (dangerR && !layers.danger) { layers.danger = true; $('lyDanger').checked = true; applyLayers(); }
+  if (!dangerR) stopAlarm('danger');
+};
+function checkDanger() {
+  if (!dangerR || !me || !dangers.length) return;
+  let hit = null;
+  for (const dg of dangers) {
+    if (dg.level === 'dry' || dg.level === 'always_dry') continue;
+    const dm_ = dist(me.pt, dg.pt) * 1852;
+    if (dm_ > dangerR) continue;
+    const ahead = cog == null || sog == null || sog < 1 || angDiff(brg(me.pt, dg.pt), cog) <= 60;
+    if ((ahead || dm_ < dangerR / 2) && (!hit || dm_ < hit.d)) hit = { d: dm_, dg };
+  }
+  if (hit) alarm('danger', `${hit.dg.label} à ${Math.round(hit.d)} m au ${f3(brg(me.pt, hit.dg.pt))}`);
+  else stopAlarm('danger');
+}
+
 // ---------- GPS ----------
 function boatIcon() {
   return L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
@@ -415,6 +528,7 @@ function onPos(p) {
 
   checkAnchor(c.accuracy);
   checkShallow();
+  checkDanger();
   if ($('menu').classList.contains('open')) renderMenu();
 }
 function onErr(e) {
@@ -473,14 +587,14 @@ const PROFILES = {
 const beaufort = k => [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x) === -1 ? 12 : [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x);
 function angDiff(a, b) { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; }
 function advice(d) {
-  const P = PROFILES[store.get('profile', 'cruiser')] || PROFILES.cruiser;
+  const pk = store.get('profile', 'cruiser'), P = PROFILES[pk] || PROFILES.cruiser;
   const w = d.w.hourly, m = d.m.hourly || {}, mu = d.m.hourly_units || {};
   if (!w || !w.time) return '<p class="note">Pas assez de données pour des conseils.</p>';
   const i = nearestIdx(w.time), j = m.time ? m.time.indexOf(w.time[i]) : -1;
   const win = (arr, a, n) => arr ? arr.slice(a, a + n).filter(v => v != null) : [];
   const wind = w.wind_speed_10m[i], gust = w.wind_gusts_10m[i];
   const w6 = Math.max(...win(w.wind_speed_10m, i, 7)), g6 = Math.max(...win(w.wind_gusts_10m, i, 7));
-  const w12 = Math.max(...win(w.wind_speed_10m, i, 13));
+  const w12a = win(w.wind_speed_10m, i, 13), w12 = Math.max(...w12a);
   const wave = j >= 0 ? m.wave_height?.[j] : null;
   const wave6 = j >= 0 ? Math.max(...win(m.wave_height, j, 7), -1) : -1;
   const per = j >= 0 ? m.wave_period?.[j] : null;
@@ -488,45 +602,64 @@ function advice(d) {
   const curDir = j >= 0 ? m.ocean_current_direction?.[j] : null;
   const pNow = w.pressure_msl[i], p3 = w.pressure_msl[Math.min(i + 3, w.time.length - 1)];
   const pPast = i >= 3 ? w.pressure_msl[i - 3] : null;
+  const gOk = Math.round(P.ok * 1.4), gMax = Math.round(P.max * 1.3);
 
-  let level = 0; const tips = [];
-  const up = v => { level = Math.max(level, v); };
-  const bf = beaufort(w6);
-  // Vent
-  if (w6 >= P.max || g6 >= P.max * 1.3) { up(2); tips.push(`Vent jusqu'à ${Math.round(w6)} nds (force ${bf}), rafales ${Math.round(g6)} nds dans les 6 h : au-delà des limites raisonnables pour ce bateau. Reste au port ou rentre à l'abri.`); }
-  else if (w6 >= P.ok || g6 >= P.ok * 1.4) { up(1); tips.push(`Vent soutenu jusqu'à ${Math.round(w6)} nds (force ${bf}), rafales ${Math.round(g6)} nds : sortie réservée à un équipage aguerri, prévois un abri de repli.`); }
-  else if (wind < 4 && w6 < 6) tips.push(`Très peu de vent (${Math.round(wind)} nds) : prévois le moteur et assez de carburant.`);
-  else tips.push(`Vent modéré : ${Math.round(wind)} nds du ${card(w.wind_direction_10m[i])}, rafales ${Math.round(gust)} nds.`);
-  // Réduction de voilure
-  if (P.sail && w6 >= 15) {
-    const r = w6 >= 28 ? '3e ris ou tourmentin' : w6 >= 22 ? '2 ris et génois bien roulé' : '1 ris, à prendre avant de partir';
-    tips.push(`Voilure conseillée pour ${Math.round(w6)} nds : ${r} (à adapter à ton bateau).`);
-  }
-  if (gust - wind >= 10) { up(1); tips.push(`Vent irrégulier : écart de ${Math.round(gust - wind)} nds entre vent moyen et rafales. Garde de la marge de voilure et surveille les grains.`); }
-  // Tendance
-  if (w12 - wind >= 8) { up(1); const k = win(w.wind_speed_10m, i, 13).findIndex(v => v >= wind + 8); tips.push(`Le vent forcit : +${Math.round(w12 - wind)} nds prévus${k > 0 ? ' vers ' + hm(new Date(w.time[i + k])) : ''}. Planifie ton retour avant.`); }
-  // Pression
-  if (pPast != null && pPast - pNow >= 3) { up(1); tips.push(`Baisse de pression rapide (−${fr(pPast - pNow)} hPa en 3 h) : signe de dégradation.`); }
-  else if (pNow - p3 >= 3) { up(1); tips.push(`Pression en baisse dans les 3 h (−${fr(pNow - p3)} hPa) : dégradation probable.`); }
+  const why = [], tips = [];
+  const add = (lvl, t) => why.push({ lvl, t });
+  // Vent moyen
+  if (w6 >= P.max) add(2, `Vent moyen jusqu'à <b>${Math.round(w6)} nds</b> (force ${beaufort(w6)}) : au-dessus du seuil « déconseillé » de ${P.max} nds pour ce bateau.`);
+  else if (w6 >= P.ok) add(1, `Vent moyen jusqu'à <b>${Math.round(w6)} nds</b> (force ${beaufort(w6)}) : au-dessus du seuil de confort de ${P.ok} nds (déconseillé à partir de ${P.max} nds).`);
+  else add(0, `Vent moyen jusqu'à <b>${Math.round(w6)} nds</b> (force ${beaufort(w6)}) : sous le seuil de confort de ${P.ok} nds.`);
+  // Rafales
+  if (g6 >= gMax) add(2, `Rafales jusqu'à <b>${Math.round(g6)} nds</b> : au-dessus du seuil « déconseillé » de ${gMax} nds.`);
+  else if (g6 >= gOk) add(1, `Rafales jusqu'à <b>${Math.round(g6)} nds</b> : au-dessus du seuil de prudence de ${gOk} nds.`);
+  else add(0, `Rafales jusqu'à <b>${Math.round(g6)} nds</b> : sous le seuil de prudence de ${gOk} nds.`);
   // Mer
-  if (wave != null) {
-    if (wave6 >= P.wMax) { up(2); tips.push(`Mer jusqu'à ${fr(wave6)} m : trop formée pour ce type de bateau.`); }
-    else if (wave6 >= P.wOk) { up(1); tips.push(`Mer agitée (jusqu'à ${fr(wave6)} m) : navigation inconfortable, attache le matériel, gilets portés.`); }
-    if (per != null && wave >= .8 && per < 6) tips.push(`Vagues courtes (${Math.round(per)} s) : mer hachée, réduis la vitesse face aux vagues.`);
+  if (wave != null && wave6 >= 0) {
+    if (wave6 >= P.wMax) add(2, `Vagues jusqu'à <b>${fr(wave6)} m</b> : au-dessus du seuil « déconseillé » de ${fr(P.wMax)} m.`);
+    else if (wave6 >= P.wOk) add(1, `Vagues jusqu'à <b>${fr(wave6)} m</b> : au-dessus du seuil de confort de ${fr(P.wOk)} m (déconseillé à partir de ${fr(P.wMax)} m).`);
+    else add(0, `Vagues jusqu'à <b>${fr(wave6)} m</b> : sous le seuil de confort de ${fr(P.wOk)} m.`);
   }
+  // Vent instable
+  if (gust - wind >= 10) add(1, `Écart de <b>${Math.round(gust - wind)} nds</b> entre vent moyen et rafales (seuil : 10 nds) : vent instable, risque de grains.`);
+  // Tendance
+  if (w12 - wind >= 8) { const k = w12a.findIndex(v => v >= wind + 8); add(1, `Le vent forcit de <b>+${Math.round(w12 - wind)} nds</b> dans les 12 h${k > 0 ? ' (dès ' + hm(new Date(w.time[i + k])) + ')' : ''} (seuil : +8 nds).`); }
+  // Pression
+  if (pPast != null && pPast - pNow >= 3) add(1, `Pression en chute de <b>${fr(pPast - pNow)} hPa en 3 h</b> (seuil : 3 hPa) : signe classique de dégradation.`);
+  else if (pNow - p3 >= 3) add(1, `Pression prévue en baisse de <b>${fr(pNow - p3)} hPa en 3 h</b> (seuil : 3 hPa) : dégradation probable.`);
   // Vent contre courant
-  if (cur != null && curDir != null && cur >= .8 && wind >= 12) {
-    const windTo = (w.wind_direction_10m[i] + 180) % 360;
-    if (angDiff(windTo, curDir) >= 120) { up(1); tips.push(`Vent contre courant (courant ${fr(cur)} nds) : mer levée et clapot, surtout aux pointes et dans les passes. Préfère passer à l'étale.`); }
-  }
-  // Toujours
-  if (level >= 1) tips.push('Vérifie le bulletin météo côtier officiel (Météo-France, VHF) avant de partir et préviens un proche de ton itinéraire.');
-  const V = [['Conditions favorables', '#1fae6f'], ['Prudence', '#e0a800'], ['Sortie déconseillée', '#d62828']][level];
-  const opts = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}"${k === store.get('profile', 'cruiser') ? ' selected' : ''}>${p.name}</option>`).join('');
+  if (cur != null && curDir != null && cur >= .8 && wind >= 12 && angDiff((w.wind_direction_10m[i] + 180) % 360, curDir) >= 120)
+    add(1, `Vent de ${Math.round(wind)} nds opposé à un courant de <b>${fr(cur)} nds</b> (seuils : vent ≥ 12 nds et courant ≥ 0,8 nd) : mer levée et clapot.`);
+
+  const level = Math.max(...why.map(x => x.lvl));
+  // Conseils pratiques
+  if (level === 2) tips.push('Reste au port ou rejoins un abri au plus vite.');
+  if (level === 1) tips.push('Sortie pour équipage expérimenté, avec un abri de repli prévu sur ta route.');
+  if (P.sail && w6 >= 15) tips.push(`Voilure pour ${Math.round(w6)} nds : ${w6 >= 28 ? '3e ris ou tourmentin' : w6 >= 22 ? '2 ris et génois bien roulé' : '1 ris, à prendre avant de partir'} (à adapter à ton bateau).`);
+  if (w6 < 6) tips.push(`Très peu de vent : prévois le moteur et assez de carburant.`);
+  if (w12 - wind >= 8) tips.push('Planifie ton retour avant que le vent ne forcisse.');
+  if (per != null && wave >= .8 && per < 6) tips.push(`Vagues courtes (${Math.round(per)} s) : mer hachée, réduis la vitesse face aux vagues.`);
+  if (why.some(x => x.t.includes('clapot'))) tips.push("Passe les pointes et les passes à l'étale de courant.");
+  if (level >= 1) tips.push('Gilets portés, matériel arrimé, et vérifie le bulletin côtier officiel (Météo-France, VHF) avant de partir. Préviens un proche de ton itinéraire.');
+
+  const C = ['#1fae6f', '#e0a800', '#d62828'];
+  const V = ['Conditions favorables', 'Prudence', 'Sortie déconseillée'][level];
+  const dot = l => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${C[l]};margin-right:6px"></span>`;
+  const opts = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}"${k === pk ? ' selected' : ''}>${p.name}</option>`).join('');
+  const sorted = why.slice().sort((a, b) => b.lvl - a.lvl);
   return `<div class="row"><label for="profile">Mon bateau</label><select id="profile">${opts}</select></div>
-    <div style="background:${V[1]};color:#fff;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:700;font-size:17px">${V[0]} <span style="font-weight:400;font-size:12px">· 6 prochaines heures</span></div>
-    <ul style="margin:0;padding-left:18px;font-size:14px">${tips.map(t => `<li style="margin-bottom:5px">${t}</li>`).join('')}</ul>
-    <p class="note">Conseils automatiques à partir de prévisions modélisées : ils ne remplacent ni le bulletin officiel ni ton jugement de chef de bord.</p>`;
+    <div style="background:${C[level]};color:#fff;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:700;font-size:17px">${V} <span style="font-weight:400;font-size:12px">· 6 prochaines heures</span></div>
+    <p style="margin:6px 0 4px;font-weight:600">Pourquoi ce verdict</p>
+    <ul style="margin:0;padding-left:0;list-style:none;font-size:14px">${sorted.map(x => `<li style="margin-bottom:6px">${dot(x.lvl)}${x.t}</li>`).join('')}</ul>
+    ${level === 0 ? '<p class="note">Tous les critères sont sous les seuils de prudence.</p>' : `<p class="note">Le verdict correspond au critère le plus défavorable (point ${level === 2 ? 'rouge' : 'jaune'}).</p>`}
+    ${tips.length ? `<p style="margin:10px 0 4px;font-weight:600">Conseils</p><ul style="margin:0;padding-left:18px;font-size:14px">${tips.map(t => `<li style="margin-bottom:5px">${t}</li>`).join('')}</ul>` : ''}
+    <details style="margin-top:8px;font-size:13px"><summary>Seuils utilisés pour ce bateau</summary>
+    <table><tr><th></th><th>${dot(1)}Prudence dès</th><th>${dot(2)}Déconseillé dès</th></tr>
+    <tr><td>Vent moyen</td><td>${P.ok} nds (F${beaufort(P.ok)})</td><td>${P.max} nds (F${beaufort(P.max)})</td></tr>
+    <tr><td>Rafales</td><td>${gOk} nds</td><td>${gMax} nds</td></tr>
+    <tr><td>Vagues</td><td>${fr(P.wOk)} m</td><td>${fr(P.wMax)} m</td></tr>
+    <tr><td>Autres</td><td colspan="2">Écart rafales ≥ 10 nds, vent +8 nds en 12 h, pression −3 hPa en 3 h, vent ≥ 12 nds contre courant ≥ 0,8 nd</td></tr></table></details>
+    <p class="note">Seuils généraux et prudents, à adapter à ton bateau et ton expérience. Conseils automatiques à partir de prévisions modélisées : ils ne remplacent ni le bulletin officiel ni ton jugement de chef de bord.</p>`;
 }
 
 function renderSea(d, where) {
