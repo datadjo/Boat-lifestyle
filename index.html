@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Nav">
 <meta name="theme-color" content="#0a2540">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>Nav marine</title>
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png">
@@ -116,6 +117,7 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
   <div id="trk"></div>
   <div class="acts"><button id="clrTrack">Effacer la trace</button><button id="gpx">Exporter GPX</button></div>
 
+  <p class="note" id="ver"></p>
   <p class="note">Cartes © OpenStreetMap, OpenSeaMap, EMODnet Bathymetry, Esri. Météo et marée : Open-Meteo. Les profondeurs (maille d'environ 100 m) et la marée sont indicatives. Aide à la navigation non certifiée : ne remplace ni les cartes officielles, ni l'annuaire des marées, ni le sondeur du bord. L'écran doit rester allumé et l'appli ouverte pour que les alarmes fonctionnent.</p>
 </div>
 
@@ -130,6 +132,7 @@ body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
+const APP_VERSION = '2026-12-20.4';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('nav_' + k)); return v ?? d; } catch (e) { return d; } },
@@ -746,6 +749,27 @@ $('gpx').onclick = async () => {
   a.href = URL.createObjectURL(blob); a.download = 'navigation.gpx';
   document.body.appendChild(a); a.click(); a.remove();
 };
+
+// ---------- Mise à jour automatique ----------
+// Au démarrage et à chaque retour dans l'appli, on télécharge la page sans cache
+// et on compare le numéro de version. Si elle a changé, on recharge.
+let lastCheck = 0;
+async function checkUpdate() {
+  if (Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = ((await r.text()).match(/APP_VERSION = '([^']+)'/) || [])[1];
+    if (v && v !== APP_VERSION) {
+      toast('Nouvelle version, mise à jour…', 2000);
+      setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(v)), 800);
+    }
+  } catch (e) {}
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+$('ver').textContent = 'Version ' + APP_VERSION;
 
 // ---------- Garder l'écran allumé ----------
 let wl = null;
