@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#0a2540;--panel:rgba(10,37,64,.94);--ink:#fff;--mut:#9fb3c8;--btn:#173b61;--acc:#ff6b4a;--ok:#3ddc97}
+:root{--bg:#0a2540;--panel:rgba(10,37,64,.95);--ink:#fff;--mut:#9fb3c8;--btn:#173b61;--line:#24496f;--acc:#ff6b4a;--ok:#3ddc97;--warn:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #map{position:absolute;inset:0;background:#aad3df}
@@ -21,26 +21,47 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .l{font-size:11px;color:var(--mut)}
 #pos{grid-column:1/-1;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
-#bar{position:absolute;bottom:0;left:0;right:0;z-index:1000;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);background:var(--panel);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-button{font:inherit;font-weight:600;font-size:14px;color:var(--ink);background:var(--btn);border:0;border-radius:10px;min-height:48px;padding:4px 6px}
+#c3.mob .v,#c3.mob .l{color:var(--acc)}
+#bar{position:absolute;bottom:0;left:0;right:0;z-index:1000;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);background:var(--panel);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+button{font:inherit;font-weight:600;font-size:13px;color:var(--ink);background:var(--btn);border:0;border-radius:10px;min-height:48px;padding:4px}
 button.on{background:var(--acc)}
 button.rec{background:var(--ok);color:#06281a}
-#panel{position:absolute;left:8px;right:8px;z-index:1001;bottom:calc(env(safe-area-inset-bottom) + 74px);max-height:45vh;overflow:auto;background:var(--panel);border-radius:12px;padding:12px;display:none}
-#panel.open{display:block}
-#panel h3{margin:0 0 6px;font-size:15px}
-#panel table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:10px}
-#panel td,#panel th{padding:4px;border-bottom:1px solid #24496f;text-align:left}
-#panel th{color:var(--mut);font-weight:500}
-.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
-.note{font-size:11px;color:var(--mut);margin:8px 0 0}
+#mobBtn{position:absolute;z-index:1000;right:10px;top:calc(env(safe-area-inset-top) + 96px);width:58px;height:58px;border-radius:50%;background:#d62828;border:3px solid #fff;font-size:14px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.panel{position:absolute;left:8px;right:8px;z-index:1001;bottom:calc(env(safe-area-inset-bottom) + 74px);max-height:58vh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--panel);border-radius:12px;padding:12px;display:none}
+.panel.open{display:block}
+.panel h3{margin:14px 0 6px;font-size:15px}
+.panel h3:first-child{margin-top:0}
+.panel table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:6px}
+.panel td,.panel th{padding:4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.panel th{color:var(--mut);font-weight:500}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row label{flex:1}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+select{font:inherit;font-size:16px;background:var(--btn);color:var(--ink);border:0;border-radius:8px;padding:8px}
+.note{font-size:11px;color:var(--mut);margin:6px 0 0}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.big div{background:var(--btn);border-radius:10px;padding:8px}
+.big b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.big span{font-size:11px;color:var(--mut)}
+svg.tide{width:100%;height:70px;display:block}
 #hint,#toast{position:absolute;left:50%;transform:translateX(-50%);z-index:1002;background:var(--acc);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap;display:none}
 #hint{top:calc(env(safe-area-inset-top) + 92px)}
-#toast{top:calc(env(safe-area-inset-top) + 130px);background:#222;white-space:normal;max-width:90vw;text-align:center}
+#toast{top:calc(env(safe-area-inset-top) + 130px);background:#222;white-space:normal;max-width:80vw;text-align:center}
+#alarm{position:absolute;inset:0;z-index:2000;background:rgba(214,40,40,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:20px;font-size:22px;font-weight:800}
+#alarm.on{display:flex;animation:blink 1s infinite}
+#alarm button{background:#fff;color:#d62828;font-size:18px;padding:12px 24px}
+@keyframes blink{50%{background:rgba(120,0,0,.9)}}
 .wp{background:var(--acc);color:#fff;border:2px solid #fff;border-radius:50%;text-align:center;line-height:20px;font-weight:700;font-size:12px}
-.wp.next{background:#ffd23f;color:#222}
+.wp.next{background:var(--warn);color:#222}
 .boat{transition:transform .3s}
 .leaflet-control-attribution{font-size:9px}
 .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 66px)}
+.leaflet-popup-content{font-size:14px;line-height:1.4}
+body.night{--bg:#120000;--panel:rgba(18,0,0,.95);--ink:#ff5a4a;--mut:#a33;--btn:#2a0606;--line:#401010;--acc:#b3261e;--ok:#7a1a12;--warn:#c0392b}
+body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-50deg) saturate(4)}
+body.night #mobBtn{background:#5a0000;border-color:#ff5a4a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -49,34 +70,51 @@ button.rec{background:var(--ok);color:#06281a}
 <div id="top">
   <div><div class="v" id="sog">--</div><div class="l">Vitesse (nds)</div></div>
   <div><div class="v" id="cog">---</div><div class="l">Cap fond</div></div>
-  <div><div class="v" id="dtw">--</div><div class="l" id="dtwl">Prochain point</div></div>
+  <div id="c3"><div class="v" id="dtw">--</div><div class="l" id="dtwl">Prochain point</div></div>
   <div id="pos">En attente du GPS…</div>
 </div>
 
+<button id="mobBtn" aria-label="Homme à la mer">MOB</button>
 <div id="hint">Touche la carte pour ajouter un point</div>
 <div id="toast"></div>
+<div id="alarm"><div id="alarmTxt">Alarme</div><button id="alarmOff">Arrêter l'alarme</button></div>
 
-<div id="panel">
+<div class="panel" id="sea">
+  <div id="seaBody"><p class="note">Chargement…</p></div>
+</div>
+
+<div class="panel" id="menu">
+  <h3>Couches de la carte</h3>
+  <div class="row"><label for="lySat">Fond satellite</label><input type="checkbox" id="lySat"></div>
+  <div class="row"><label for="lySea">Balises, dangers, ports (OpenSeaMap)</label><input type="checkbox" id="lySea"></div>
+  <div class="row"><label for="lyDepth">Profondeurs en couleur</label><input type="checkbox" id="lyDepth"></div>
+  <div class="row"><label for="lyIso">Lignes de sonde (isobathes)</label><input type="checkbox" id="lyIso"></div>
+  <p class="note">Touche la carte (hors mode Route) pour connaître la profondeur à cet endroit.</p>
+
+  <h3>Sécurité</h3>
+  <div class="row"><label for="shallow">Alerte faible profondeur</label>
+    <select id="shallow"><option value="0">Désactivée</option><option value="2">2 m</option><option value="3">3 m</option><option value="5">5 m</option><option value="10">10 m</option></select></div>
+  <div class="row"><label for="anchorR">Alarme de mouillage</label>
+    <select id="anchorR"><option value="30">30 m</option><option value="50">50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></div>
+  <div class="acts"><button id="anchorBtn">Mouiller ici</button><button id="mobClear">Effacer le MOB</button></div>
+  <div class="row"><label for="night">Mode nuit (rouge)</label><input type="checkbox" id="night"></div>
+
   <h3>Route</h3>
   <div id="legs"></div>
-  <div class="acts">
-    <button id="undo">Retirer dernier point</button>
-    <button id="clrRoute">Effacer la route</button>
-  </div>
+  <div class="acts"><button id="undo">Retirer dernier point</button><button id="clrRoute">Effacer la route</button></div>
   <h3>Trace</h3>
   <div id="trk"></div>
-  <div class="acts">
-    <button id="clrTrack">Effacer la trace</button>
-    <button id="gpx">Exporter GPX</button>
-  </div>
-  <p class="note">Cartes © OpenStreetMap et OpenSeaMap. Aide à la navigation non certifiée : ne remplace ni les cartes officielles ni l'électronique du bord. Les points de route peuvent être déplacés en les faisant glisser.</p>
+  <div class="acts"><button id="clrTrack">Effacer la trace</button><button id="gpx">Exporter GPX</button></div>
+
+  <p class="note">Cartes © OpenStreetMap, OpenSeaMap, EMODnet Bathymetry, Esri. Météo et marée : Open-Meteo. Les profondeurs (maille d'environ 100 m) et la marée sont indicatives. Aide à la navigation non certifiée : ne remplace ni les cartes officielles, ni l'annuaire des marées, ni le sondeur du bord. L'écran doit rester allumé et l'appli ouverte pour que les alarmes fonctionnent.</p>
 </div>
 
 <div id="bar">
   <button id="bCenter" class="on">Centrer</button>
   <button id="bRoute">Route</button>
   <button id="bTrack">Trace</button>
-  <button id="bInfo">Infos</button>
+  <button id="bSea">Mer</button>
+  <button id="bMenu">Menu</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -88,7 +126,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('nav_' + k, JSON.stringify(v)); } catch (e) {} }
 };
 
-// ---- Calculs (milles nautiques) ----
+// ---------- Calculs (milles nautiques) ----------
 const R = 3440.065;
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 function dist(a, b) {
@@ -101,37 +139,125 @@ function brg(a, b) {
   const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
   return (deg(Math.atan2(y, x)) + 360) % 360;
 }
+function dest(a, b, d) {
+  const dr = d / R, br = rad(b), la = rad(a[0]), lo = rad(a[1]);
+  const la2 = Math.asin(Math.sin(la) * Math.cos(dr) + Math.cos(la) * Math.sin(dr) * Math.cos(br));
+  const lo2 = lo + Math.atan2(Math.sin(br) * Math.sin(dr) * Math.cos(la), Math.cos(dr) - Math.sin(la) * Math.sin(la2));
+  return [deg(la2), deg(lo2)];
+}
 const f3 = b => String(Math.round(b) % 360).padStart(3, '0') + '°';
 const nm = d => d < 10 ? d.toFixed(2) : d.toFixed(1);
+const meters = d => Math.round(d * 1852);
+const card = b => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'][Math.round(b / 22.5) % 16];
+const fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
 function dm(v, p, n) {
   const a = Math.abs(v); let d = Math.floor(a); let m = (a - d) * 60;
   if (m >= 59.9995) { d += 1; m = 0; }
   return d + '°' + m.toFixed(3).padStart(6, '0') + "'" + (v >= 0 ? p : n);
 }
+const hm = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+function when(d) {
+  const t = new Date(), tm = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+  if (d.toDateString() === t.toDateString()) return hm(d);
+  if (d.toDateString() === tm.toDateString()) return 'demain ' + hm(d);
+  return d.toLocaleDateString('fr-FR', { weekday: 'short' }) + ' ' + hm(d);
+}
 
-// ---- Carte ----
+// ---------- Carte et couches ----------
 const view = store.get('view', { c: [46.5, -2.5], z: 6 });
 const map = L.map('map', { zoomControl: false }).setView(view.c, view.z);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSeaMap' }).addTo(map);
+const L_osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+const L_sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
+const L_depth = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean_multicolour', format: 'image/png', transparent: true, opacity: .55, attribution: '© EMODnet Bathymetry' });
+const L_iso = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:contours', format: 'image/png', transparent: true, attribution: '© EMODnet Bathymetry' });
+const L_sea = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenSeaMap' });
 L.control.scale({ imperial: false }).addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.lat, c.lng], z: map.getZoom() }); });
 
-// ---- État ----
-let me = null, cog = null, follow = true, routeMode = false, nextIdx = 0;
+const layers = store.get('layers', { sat: false, sea: true, depth: false, iso: false });
+function applyLayers() {
+  [L_osm, L_sat, L_depth, L_iso, L_sea].forEach(l => map.removeLayer(l));
+  (layers.sat ? L_sat : L_osm).addTo(map);
+  if (layers.depth) L_depth.addTo(map);
+  if (layers.iso) L_iso.addTo(map);
+  if (layers.sea) L_sea.addTo(map);
+  store.set('layers', layers);
+}
+[['lySat', 'sat'], ['lySea', 'sea'], ['lyDepth', 'depth'], ['lyIso', 'iso']].forEach(([id, k]) => {
+  $(id).checked = layers[k];
+  $(id).onchange = () => { layers[k] = $(id).checked; applyLayers(); };
+});
+applyLayers();
+
+// ---------- État ----------
+let me = null, cog = null, sog = null, follow = true, routeMode = false, nextIdx = 0;
 let route = store.get('route', []);
 let track = store.get('track', []);
 let rec = store.get('rec', false);
+let mob = store.get('mob', null);
+let anchor = store.get('anchor', null);
+let shallow = store.get('shallow', 0);
 let boat = null, accCircle = null;
 
 const routeLine = L.polyline([], { color: '#ff6b4a', weight: 3, dashArray: '8 6' }).addTo(map);
 const navLine = L.polyline([], { color: '#ffd23f', weight: 2, dashArray: '2 6' }).addTo(map);
 const wpLayer = L.layerGroup().addTo(map);
 const trackLine = L.polyline(track.map(p => [p[0], p[1]]), { color: '#1fae6f', weight: 3 }).addTo(map);
+const mobLayer = L.layerGroup().addTo(map);
+const anchorLayer = L.layerGroup().addTo(map);
 
 function toast(t, ms = 3500) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', ms); }
 
-// ---- Route ----
+// ---------- Son d'alarme ----------
+let actx = null, beepT = null, alarmKind = null;
+function unlockAudio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function beep() {
+  if (!actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = .25;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .35);
+  } catch (e) {}
+}
+function alarm(kind, txt) {
+  if (alarmKind === 'silenced-' + kind) return;
+  $('alarmTxt').textContent = txt;
+  if (alarmKind !== kind) { alarmKind = kind; $('alarm').classList.add('on'); clearInterval(beepT); beep(); beepT = setInterval(beep, 900); try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }
+}
+function stopAlarm(kind) { if (alarmKind === kind || alarmKind === 'silenced-' + kind) { alarmKind = null; $('alarm').classList.remove('on'); clearInterval(beepT); } }
+$('alarmOff').onclick = () => { $('alarm').classList.remove('on'); clearInterval(beepT); if (alarmKind) alarmKind = 'silenced-' + alarmKind.replace('silenced-', ''); };
+
+// ---------- Profondeur (EMODnet) ----------
+const depthCache = new Map();
+async function depthAt(p) {
+  const key = p[0].toFixed(3) + ',' + p[1].toFixed(3);
+  if (depthCache.has(key)) return depthCache.get(key);
+  const r = await fetch(`https://rest.emodnet-bathymetry.eu/depth_sample?geom=POINT(${p[1].toFixed(5)}%20${p[0].toFixed(5)})`);
+  if (!r.ok) throw new Error('http');
+  const j = await r.json();
+  const v = j.avg ?? j.smoothed ?? j.mean ?? null;
+  const out = v == null ? null : { depth: -v, min: j.max != null ? -j.max : null };
+  depthCache.set(key, out);
+  return out;
+}
+
+map.on('click', async e => {
+  const p = [e.latlng.lat, e.latlng.lng];
+  if (routeMode) { route.push(p); saveRoute(); return; }
+  let head = `<b>${dm(p[0], 'N', 'S')}<br>${dm(p[1], 'E', 'W')}</b>`;
+  if (me) head += `<br>${nm(dist(me.pt, p))} NM au ${f3(brg(me.pt, p))}`;
+  const pop = L.popup().setLatLng(e.latlng).setContent(head + '<br>Profondeur : …').openOn(map);
+  try {
+    const d = await depthAt(p);
+    let t;
+    if (!d) t = 'pas de donnée ici';
+    else if (d.depth <= 0) t = 'terre ou estran';
+    else t = `≈ ${fr(d.depth)} m` + (d.min != null && d.min < d.depth - .5 ? ` (mini ${fr(d.min)} m)` : '');
+    pop.setContent(head + '<br>Profondeur : ' + t + '<br><small>Valeur indicative, sans la marée</small>');
+  } catch (err) { pop.setContent(head + '<br>Profondeur : service indisponible'); }
+});
+
+// ---------- Route ----------
 function drawRoute() {
   wpLayer.clearLayers();
   routeLine.setLatLngs(route);
@@ -142,39 +268,42 @@ function drawRoute() {
     }).addTo(wpLayer);
     m.on('dragend', () => { const ll = m.getLatLng(); route[i] = [ll.lat, ll.lng]; saveRoute(); });
   });
-  renderPanel();
-  updateNav();
+  renderMenu();
+  updateTop3();
 }
 function saveRoute() { store.set('route', route); if (nextIdx > route.length) nextIdx = route.length; drawRoute(); }
 
-map.on('click', e => {
-  if (!routeMode) return;
-  route.push([e.latlng.lat, e.latlng.lng]);
-  saveRoute();
-});
-
-// ---- Panneau ----
-function renderPanel() {
+function renderMenu() {
   if (!route.length) {
     $('legs').innerHTML = '<p class="note">Aucune route. Appuie sur « Route » puis touche la carte pour poser des points.</p>';
   } else {
     let total = 0, rows = '';
-    for (let i = 0; i < route.length; i++) {
-      const p = route[i];
-      let leg = '';
+    route.forEach((p, i) => {
+      let leg = '<td>—</td><td>—</td>';
       if (i > 0) { const d = dist(route[i - 1], p); total += d; leg = `<td>${f3(brg(route[i - 1], p))}</td><td>${nm(d)}</td>`; }
-      else leg = '<td>—</td><td>—</td>';
       rows += `<tr><td>${i + 1}</td><td>${dm(p[0], 'N', 'S')}<br>${dm(p[1], 'E', 'W')}</td>${leg}</tr>`;
-    }
+    });
     $('legs').innerHTML = `<table><tr><th>#</th><th>Position</th><th>Cap</th><th>NM</th></tr>${rows}</table><p class="note">Distance totale : <b>${nm(total)} NM</b></p>`;
   }
   let td = 0;
   for (let i = 1; i < track.length; i++) td += dist(track[i - 1], track[i]);
   $('trk').innerHTML = `<p class="note">${rec ? 'Enregistrement en cours. ' : ''}${track.length} points · ${nm(td)} NM parcourus</p>`;
+  $('anchorBtn').textContent = anchor ? 'Lever l\'ancre' : 'Mouiller ici';
+  $('anchorBtn').classList.toggle('on', !!anchor);
+  $('mobClear').disabled = !mob;
+  $('mobClear').style.opacity = mob ? 1 : .4;
 }
 
-// ---- Navigation vers le prochain point ----
-function updateNav() {
+// ---------- Case 3 du bandeau : MOB > prochain point ----------
+function updateTop3() {
+  const c3 = $('c3');
+  if (mob) {
+    c3.classList.add('mob');
+    if (me) { $('dtw').textContent = meters(dist(me.pt, mob.pt)) < 1000 ? meters(dist(me.pt, mob.pt)) + ' m' : nm(dist(me.pt, mob.pt)); $('dtwl').textContent = `MOB · ${f3(brg(me.pt, mob.pt))}`; navLine.setLatLngs([me.pt, mob.pt]); }
+    else { $('dtw').textContent = 'MOB'; $('dtwl').textContent = hm(new Date(mob.t)); }
+    return;
+  }
+  c3.classList.remove('mob');
   if (!me || !route.length) { $('dtw').textContent = '--'; $('dtwl').textContent = 'Prochain point'; navLine.setLatLngs([]); return; }
   if (nextIdx >= route.length) { $('dtw').textContent = 'Arrivé'; $('dtwl').textContent = 'Fin de route'; navLine.setLatLngs([]); return; }
   const t = route[nextIdx];
@@ -183,27 +312,87 @@ function updateNav() {
   navLine.setLatLngs([me.pt, t]);
 }
 
-// ---- GPS ----
+// ---------- MOB ----------
+function drawMob() {
+  mobLayer.clearLayers();
+  if (mob) L.circleMarker(mob.pt, { radius: 12, color: '#fff', weight: 3, fillColor: '#d62828', fillOpacity: 1 }).bindTooltip('MOB ' + hm(new Date(mob.t)), { permanent: true, direction: 'right' }).addTo(mobLayer);
+}
+$('mobBtn').onclick = () => {
+  unlockAudio();
+  if (!me) { toast('Pas encore de position GPS : note l\'heure et le cap !', 5000); return; }
+  mob = { pt: me.pt, t: Date.now() };
+  store.set('mob', mob); drawMob(); updateTop3(); renderMenu(); beep();
+  setFollow(true);
+  toast('Homme à la mer : position enregistrée. Suis le cap affiché en haut à droite.', 6000);
+};
+$('mobClear').onclick = () => { if (mob && confirm('Effacer la position MOB ?')) { mob = null; store.set('mob', null); drawMob(); updateTop3(); renderMenu(); } };
+
+// ---------- Mouillage ----------
+$('anchorR').value = String(store.get('anchorR', 50));
+$('anchorR').onchange = () => { store.set('anchorR', +$('anchorR').value); if (anchor) { anchor.r = +$('anchorR').value; store.set('anchor', anchor); drawAnchor(); } };
+function drawAnchor() {
+  anchorLayer.clearLayers();
+  if (anchor) {
+    L.circle(anchor.pt, { radius: anchor.r, color: '#ffd23f', weight: 2, dashArray: '6 6', fillOpacity: .06, interactive: false }).addTo(anchorLayer);
+    L.circleMarker(anchor.pt, { radius: 6, color: '#ffd23f', fillOpacity: 1, interactive: false }).addTo(anchorLayer);
+  }
+}
+$('anchorBtn').onclick = () => {
+  unlockAudio();
+  if (anchor) { anchor = null; store.set('anchor', null); stopAlarm('anchor'); drawAnchor(); renderMenu(); toast('Alarme de mouillage désactivée'); return; }
+  if (!me) { toast('Attends une position GPS pour mouiller'); return; }
+  anchor = { pt: me.pt, r: +$('anchorR').value };
+  store.set('anchor', anchor); drawAnchor(); renderMenu();
+  toast(`Alarme de mouillage active (${anchor.r} m). Garde l'écran allumé.`, 5000);
+};
+function checkAnchor(acc) {
+  if (!anchor || !me) return;
+  const d = meters(dist(anchor.pt, me.pt));
+  if (d > anchor.r + Math.min(acc, 30)) alarm('anchor', `Dérapage ! ${d} m de l'ancre`);
+  else stopAlarm('anchor');
+}
+
+// ---------- Alerte faible profondeur ----------
+$('shallow').value = String(shallow);
+$('shallow').onchange = () => { unlockAudio(); shallow = +$('shallow').value; store.set('shallow', shallow); lastDepthCheck = 0; if (!shallow) stopAlarm('shallow'); };
+let lastDepthCheck = 0;
+async function checkShallow() {
+  if (!shallow || !me || Date.now() - lastDepthCheck < 45000) return;
+  lastDepthCheck = Date.now();
+  const pts = [me.pt];
+  if (cog != null && sog > 1) pts.push(dest(me.pt, cog, Math.max(0.1, sog * 0.05))); // ~3 min devant
+  try {
+    const ds = await Promise.all(pts.map(p => depthAt(p).catch(() => null)));
+    const low = ds.map((d, i) => d && d.depth < shallow ? [i, d.depth] : null).filter(Boolean);
+    if (low.length) alarm('shallow', `Faible profondeur ${low[0][0] ? 'devant' : 'ici'} : ≈ ${fr(Math.max(0, low[0][1]))} m`);
+    else stopAlarm('shallow');
+  } catch (e) {}
+}
+
+// ---------- GPS ----------
 function boatIcon() {
   return L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
     html: '<div class="boat"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l7 19-7-4.5L5 21z" fill="#ff6b4a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>' });
 }
 function onPos(p) {
   const c = p.coords, pt = [c.latitude, c.longitude];
-  let sog = (c.speed != null && c.speed >= 0) ? c.speed * 1.943844 : null;
+  let s = (c.speed != null && c.speed >= 0) ? c.speed * 1.943844 : null;
   let h = (c.heading != null && !isNaN(c.heading)) ? c.heading : null;
   if (me) {
     const d = dist(me.pt, pt), dt = (p.timestamp - me.t) / 3600000;
-    if (sog == null && dt > 0) sog = d / dt;
+    if (s == null && dt > 0) s = d / dt;
     if (h == null && d > 0.005) h = brg(me.pt, pt);
   }
-  if (h != null && (sog == null || sog > 0.5)) cog = h;
+  sog = s;
+  if (h != null && (s == null || s > 0.5)) cog = h;
   const first = !me;
   me = { pt, t: p.timestamp };
 
-  $('sog').textContent = sog == null ? '--' : sog.toFixed(1);
+  $('sog').textContent = s == null ? '--' : fr(s);
   $('cog').textContent = cog == null ? '---' : f3(cog);
-  $('pos').textContent = `${dm(pt[0], 'N', 'S')}  ${dm(pt[1], 'E', 'W')}  ±${Math.round(c.accuracy)} m`;
+  let line = `${dm(pt[0], 'N', 'S')}  ${dm(pt[1], 'E', 'W')}  ±${Math.round(c.accuracy)} m`;
+  if (anchor) line += ` · ancre ${meters(dist(anchor.pt, pt))}/${anchor.r} m`;
+  $('pos').textContent = line;
 
   if (!boat) { boat = L.marker(pt, { icon: boatIcon(), interactive: false, zIndexOffset: 1000 }).addTo(map); accCircle = L.circle(pt, { radius: c.accuracy, color: '#ff6b4a', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
   else { boat.setLatLng(pt); accCircle.setLatLng(pt).setRadius(c.accuracy); }
@@ -222,8 +411,11 @@ function onPos(p) {
   const before = nextIdx;
   while (nextIdx < route.length && dist(pt, route[nextIdx]) < 0.03) nextIdx++;
   if (nextIdx !== before) { toast(nextIdx >= route.length ? 'Dernier point atteint' : `Point ${before + 1} atteint`); drawRoute(); }
-  else updateNav();
-  if ($('panel').classList.contains('open')) renderPanel();
+  else updateTop3();
+
+  checkAnchor(c.accuracy);
+  checkShallow();
+  if ($('menu').classList.contains('open')) renderMenu();
 }
 function onErr(e) {
   if (e.code === 1) $('pos').textContent = 'Localisation refusée : Réglages › Confidentialité › Service de localisation › Safari.';
@@ -232,7 +424,150 @@ function onErr(e) {
 if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 else $('pos').textContent = 'GPS non disponible sur cet appareil.';
 
-// ---- Boutons ----
+// ---------- Météo, mer et marée (Open-Meteo) ----------
+let seaCache = null;
+function unitToKn(v, u) { if (v == null) return null; u = (u || '').toLowerCase(); if (u.includes('km')) return v / 1.852; if (u.includes('m/s')) return v * 1.943844; if (u.includes('mp')) return v * 0.868976; return v; }
+function nearestIdx(times) { const now = Date.now(); let bi = 0, bd = Infinity; times.forEach((t, i) => { const d = Math.abs(new Date(t).getTime() - now); if (d < bd) { bd = d; bi = i; } }); return bi; }
+function tideEvents(times, lv) {
+  const ev = [], now = Date.now();
+  for (let i = 1; i < lv.length - 1; i++) {
+    const a = lv[i - 1], b = lv[i], c = lv[i + 1];
+    if (a == null || b == null || c == null) continue;
+    const hi = b > a && b >= c, lo = b < a && b <= c;
+    if (!hi && !lo) continue;
+    const den = a - 2 * b + c, off = den ? .5 * (a - c) / den : 0;
+    const t = new Date(new Date(times[i]).getTime() + off * 3600000);
+    const v = b - .25 * (a - c) * off;
+    if (t.getTime() > now - 1800000) ev.push({ hi, t, v });
+  }
+  return ev.slice(0, 4);
+}
+function tideSvg(times, lv, i0) {
+  const n = Math.min(lv.length - i0, 25), pts = lv.slice(i0, i0 + n).filter(v => v != null);
+  if (pts.length < 3) return '';
+  const mn = Math.min(...pts), mx = Math.max(...pts), W = 300, H = 70, rg = (mx - mn) || 1;
+  const xy = lv.slice(i0, i0 + n).map((v, k) => v == null ? null : [k / (n - 1) * W, H - 6 - (v - mn) / rg * (H - 12)]).filter(Boolean);
+  const ticks = [0, 6, 12, 18, 24].filter(k => k < n).map(k => `<text x="${k / (n - 1) * W}" y="${H}" font-size="9" fill="currentColor" opacity=".6" text-anchor="${k ? (k === 24 ? 'end' : 'middle') : 'start'}">${hm(new Date(times[i0 + k]))}</text>`).join('');
+  return `<svg class="tide" viewBox="0 0 ${W} ${H + 2}" preserveAspectRatio="none"><polyline points="${xy.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#3ddc97" stroke-width="2.5"/><circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="4" fill="#ff6b4a"/>${ticks}</svg>`;
+}
+async function loadSea() {
+  const p = me ? me.pt : [map.getCenter().lat, map.getCenter().lng];
+  const where = me ? 'à ta position' : 'au centre de la carte';
+  if (seaCache && Date.now() - seaCache.t < 15 * 60000 && dist(seaCache.p, p) < 3) return renderSea(seaCache, where);
+  $('seaBody').innerHTML = '<p class="note">Chargement des données mer et météo…</p>';
+  const la = p[0].toFixed(4), lo = p[1].toFixed(4);
+  const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&hourly=wave_height,wave_direction,wave_period,sea_level_height_msl,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timezone=auto&forecast_days=3&cell_selection=sea`;
+  const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&wind_speed_unit=kn&timezone=auto&forecast_days=2`;
+  try {
+    const [m, w] = await Promise.all([fetch(mUrl).then(r => r.json()), fetch(wUrl).then(r => r.json())]);
+    seaCache = { t: Date.now(), p, m, w };
+    renderSea(seaCache, where);
+  } catch (e) { $('seaBody').innerHTML = '<p class="note">Impossible de charger les données (pas de réseau ?).</p>'; }
+}
+// ---------- Recommandations ----------
+const PROFILES = {
+  small: { name: 'Petit bateau (moins de 7 m, dériveur, semi-rigide)', ok: 12, max: 18, wOk: .8, wMax: 1.5, sail: false },
+  cruiser: { name: 'Voilier de croisière (8–12 m)', ok: 18, max: 25, wOk: 1.5, wMax: 2.5, sail: true },
+  motor: { name: 'Bateau à moteur (6–10 m)', ok: 15, max: 22, wOk: 1, wMax: 2, sail: false }
+};
+const beaufort = k => [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x) === -1 ? 12 : [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64].findIndex(x => k < x);
+function angDiff(a, b) { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; }
+function advice(d) {
+  const P = PROFILES[store.get('profile', 'cruiser')] || PROFILES.cruiser;
+  const w = d.w.hourly, m = d.m.hourly || {}, mu = d.m.hourly_units || {};
+  if (!w || !w.time) return '<p class="note">Pas assez de données pour des conseils.</p>';
+  const i = nearestIdx(w.time), j = m.time ? m.time.indexOf(w.time[i]) : -1;
+  const win = (arr, a, n) => arr ? arr.slice(a, a + n).filter(v => v != null) : [];
+  const wind = w.wind_speed_10m[i], gust = w.wind_gusts_10m[i];
+  const w6 = Math.max(...win(w.wind_speed_10m, i, 7)), g6 = Math.max(...win(w.wind_gusts_10m, i, 7));
+  const w12 = Math.max(...win(w.wind_speed_10m, i, 13));
+  const wave = j >= 0 ? m.wave_height?.[j] : null;
+  const wave6 = j >= 0 ? Math.max(...win(m.wave_height, j, 7), -1) : -1;
+  const per = j >= 0 ? m.wave_period?.[j] : null;
+  const cur = j >= 0 ? unitToKn(m.ocean_current_velocity?.[j], mu.ocean_current_velocity) : null;
+  const curDir = j >= 0 ? m.ocean_current_direction?.[j] : null;
+  const pNow = w.pressure_msl[i], p3 = w.pressure_msl[Math.min(i + 3, w.time.length - 1)];
+  const pPast = i >= 3 ? w.pressure_msl[i - 3] : null;
+
+  let level = 0; const tips = [];
+  const up = v => { level = Math.max(level, v); };
+  const bf = beaufort(w6);
+  // Vent
+  if (w6 >= P.max || g6 >= P.max * 1.3) { up(2); tips.push(`Vent jusqu'à ${Math.round(w6)} nds (force ${bf}), rafales ${Math.round(g6)} nds dans les 6 h : au-delà des limites raisonnables pour ce bateau. Reste au port ou rentre à l'abri.`); }
+  else if (w6 >= P.ok || g6 >= P.ok * 1.4) { up(1); tips.push(`Vent soutenu jusqu'à ${Math.round(w6)} nds (force ${bf}), rafales ${Math.round(g6)} nds : sortie réservée à un équipage aguerri, prévois un abri de repli.`); }
+  else if (wind < 4 && w6 < 6) tips.push(`Très peu de vent (${Math.round(wind)} nds) : prévois le moteur et assez de carburant.`);
+  else tips.push(`Vent modéré : ${Math.round(wind)} nds du ${card(w.wind_direction_10m[i])}, rafales ${Math.round(gust)} nds.`);
+  // Réduction de voilure
+  if (P.sail && w6 >= 15) {
+    const r = w6 >= 28 ? '3e ris ou tourmentin' : w6 >= 22 ? '2 ris et génois bien roulé' : '1 ris, à prendre avant de partir';
+    tips.push(`Voilure conseillée pour ${Math.round(w6)} nds : ${r} (à adapter à ton bateau).`);
+  }
+  if (gust - wind >= 10) { up(1); tips.push(`Vent irrégulier : écart de ${Math.round(gust - wind)} nds entre vent moyen et rafales. Garde de la marge de voilure et surveille les grains.`); }
+  // Tendance
+  if (w12 - wind >= 8) { up(1); const k = win(w.wind_speed_10m, i, 13).findIndex(v => v >= wind + 8); tips.push(`Le vent forcit : +${Math.round(w12 - wind)} nds prévus${k > 0 ? ' vers ' + hm(new Date(w.time[i + k])) : ''}. Planifie ton retour avant.`); }
+  // Pression
+  if (pPast != null && pPast - pNow >= 3) { up(1); tips.push(`Baisse de pression rapide (−${fr(pPast - pNow)} hPa en 3 h) : signe de dégradation.`); }
+  else if (pNow - p3 >= 3) { up(1); tips.push(`Pression en baisse dans les 3 h (−${fr(pNow - p3)} hPa) : dégradation probable.`); }
+  // Mer
+  if (wave != null) {
+    if (wave6 >= P.wMax) { up(2); tips.push(`Mer jusqu'à ${fr(wave6)} m : trop formée pour ce type de bateau.`); }
+    else if (wave6 >= P.wOk) { up(1); tips.push(`Mer agitée (jusqu'à ${fr(wave6)} m) : navigation inconfortable, attache le matériel, gilets portés.`); }
+    if (per != null && wave >= .8 && per < 6) tips.push(`Vagues courtes (${Math.round(per)} s) : mer hachée, réduis la vitesse face aux vagues.`);
+  }
+  // Vent contre courant
+  if (cur != null && curDir != null && cur >= .8 && wind >= 12) {
+    const windTo = (w.wind_direction_10m[i] + 180) % 360;
+    if (angDiff(windTo, curDir) >= 120) { up(1); tips.push(`Vent contre courant (courant ${fr(cur)} nds) : mer levée et clapot, surtout aux pointes et dans les passes. Préfère passer à l'étale.`); }
+  }
+  // Toujours
+  if (level >= 1) tips.push('Vérifie le bulletin météo côtier officiel (Météo-France, VHF) avant de partir et préviens un proche de ton itinéraire.');
+  const V = [['Conditions favorables', '#1fae6f'], ['Prudence', '#e0a800'], ['Sortie déconseillée', '#d62828']][level];
+  const opts = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}"${k === store.get('profile', 'cruiser') ? ' selected' : ''}>${p.name}</option>`).join('');
+  return `<div class="row"><label for="profile">Mon bateau</label><select id="profile">${opts}</select></div>
+    <div style="background:${V[1]};color:#fff;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:700;font-size:17px">${V[0]} <span style="font-weight:400;font-size:12px">· 6 prochaines heures</span></div>
+    <ul style="margin:0;padding-left:18px;font-size:14px">${tips.map(t => `<li style="margin-bottom:5px">${t}</li>`).join('')}</ul>
+    <p class="note">Conseils automatiques à partir de prévisions modélisées : ils ne remplacent ni le bulletin officiel ni ton jugement de chef de bord.</p>`;
+}
+
+function renderSea(d, where) {
+  const m = d.m.hourly || {}, mu = d.m.hourly_units || {}, w = d.w.hourly || {};
+  let html = `<h3>Conseils de navigation</h3>${advice(d)}<h3>Vent ${where}</h3>`;
+  if (w.time) {
+    const i = nearestIdx(w.time);
+    html += `<div class="big"><div><b>${Math.round(w.wind_speed_10m[i])} nds</b><span>Vent du ${card(w.wind_direction_10m[i])} (${f3(w.wind_direction_10m[i])})</span></div><div><b>${Math.round(w.wind_gusts_10m[i])} nds</b><span>Rafales · ${Math.round(w.pressure_msl[i])} hPa</span></div></div>`;
+    let rows = '';
+    for (let k = i + 3; k < Math.min(w.time.length, i + 25); k += 3) rows += `<tr><td>${when(new Date(w.time[k]))}</td><td>${Math.round(w.wind_speed_10m[k])} nds ${card(w.wind_direction_10m[k])}</td><td>${Math.round(w.wind_gusts_10m[k])} nds</td></tr>`;
+    html += `<table><tr><th>Heure</th><th>Vent</th><th>Rafales</th></tr>${rows}</table>`;
+  } else html += '<p class="note">Vent indisponible.</p>';
+
+  html += '<h3>Mer</h3>';
+  if (m.time) {
+    const i = nearestIdx(m.time);
+    const cur = unitToKn(m.ocean_current_velocity?.[i], mu.ocean_current_velocity);
+    const cells = [];
+    if (m.wave_height?.[i] != null) cells.push(`<div><b>${fr(m.wave_height[i])} m</b><span>Vagues du ${card(m.wave_direction[i])} · ${Math.round(m.wave_period[i])} s</span></div>`);
+    if (cur != null) cells.push(`<div><b>${fr(cur)} nds</b><span>Courant vers ${f3(m.ocean_current_direction[i])}</span></div>`);
+    if (m.sea_surface_temperature?.[i] != null) cells.push(`<div><b>${fr(m.sea_surface_temperature[i])} °C</b><span>Température de l'eau</span></div>`);
+    html += cells.length ? `<div class="big">${cells.join('')}</div>` : '<p class="note">Pas de données de mer ici (trop près de la côte ?).</p>';
+
+    const lv = m.sea_level_height_msl;
+    if (lv && lv.some(v => v != null)) {
+      const now = lv[i], nxt = lv[Math.min(i + 1, lv.length - 1)];
+      const ev = tideEvents(m.time, lv);
+      html += `<h3>Marée</h3><div class="big"><div><b>${now >= 0 ? '+' : ''}${fr(now, 2)} m</b><span>Niveau actuel vs niveau moyen</span></div><div><b>${nxt > now ? 'Montante' : 'Descendante'}</b><span>${nxt > now ? '↑' : '↓'} ${fr(Math.abs(nxt - now) * 100, 0)} cm dans l'heure</span></div></div>`;
+      html += tideSvg(m.time, lv, i);
+      if (ev.length) html += `<table><tr><th></th><th>Heure (≈)</th><th>Niveau</th></tr>${ev.map(e => `<tr><td>${e.hi ? 'Pleine mer' : 'Basse mer'}</td><td>${when(e.t)}</td><td>${e.v >= 0 ? '+' : ''}${fr(e.v, 2)} m</td></tr>`).join('')}</table>`;
+      html += '<p class="note">Niveau par rapport au niveau moyen de la mer, modèle à maille d\'environ 8 km : heures à ±30 min environ. Pour calculer une hauteur d\'eau au-dessus des fonds, utilise l\'annuaire du SHOM.</p>';
+    }
+  } else html += '<p class="note">Données de mer indisponibles.</p>';
+  html += `<p class="note">Mis à jour à ${hm(new Date(d.t))} · Open-Meteo · indicatif</p><div class="acts"><button id="seaRefresh">Actualiser</button></div>`;
+  $('seaBody').innerHTML = html;
+  $('seaRefresh').onclick = () => { seaCache = null; loadSea(); };
+  const pf = $('profile');
+  if (pf) pf.onchange = () => { store.set('profile', pf.value); renderSea(d, where); };
+}
+
+// ---------- Boutons ----------
 function setFollow(v) { follow = v; $('bCenter').classList.toggle('on', v); }
 map.on('dragstart', () => setFollow(false));
 $('bCenter').onclick = () => { setFollow(true); if (me) map.setView(me.pt, Math.max(map.getZoom(), 13)); else toast('Position GPS pas encore disponible'); };
@@ -240,23 +575,35 @@ $('bRoute').onclick = () => {
   routeMode = !routeMode;
   $('bRoute').classList.toggle('on', routeMode);
   $('hint').style.display = routeMode ? 'block' : 'none';
-  if (routeMode) setFollow(false);
+  if (routeMode) { setFollow(false); closePanels(); }
 };
-function setRec(v) { rec = v; store.set('rec', v); $('bTrack').classList.toggle('rec', v); $('bTrack').textContent = v ? 'Stop trace' : 'Trace'; renderPanel(); }
+function setRec(v) { rec = v; store.set('rec', v); $('bTrack').classList.toggle('rec', v); $('bTrack').textContent = v ? 'Stop trace' : 'Trace'; renderMenu(); }
 $('bTrack').onclick = () => { setRec(!rec); toast(rec ? 'Enregistrement de la trace démarré' : 'Trace arrêtée'); };
-$('bInfo').onclick = () => { const o = $('panel').classList.toggle('open'); $('bInfo').classList.toggle('on', o); if (o) renderPanel(); };
+function closePanels() { ['sea', 'menu'].forEach(id => $(id).classList.remove('open')); $('bSea').classList.remove('on'); $('bMenu').classList.remove('on'); }
+function togglePanel(id, btn) {
+  const was = $(id).classList.contains('open');
+  closePanels();
+  if (!was) { $(id).classList.add('open'); $(btn).classList.add('on'); if (id === 'menu') renderMenu(); else loadSea(); }
+}
+$('bSea').onclick = () => togglePanel('sea', 'bSea');
+$('bMenu').onclick = () => togglePanel('menu', 'bMenu');
 $('undo').onclick = () => { route.pop(); saveRoute(); };
 $('clrRoute').onclick = () => { if (route.length && confirm('Effacer toute la route ?')) { route = []; nextIdx = 0; saveRoute(); } };
-$('clrTrack').onclick = () => { if (track.length && confirm('Effacer la trace ?')) { track = []; trackLine.setLatLngs([]); store.set('track', track); renderPanel(); } };
+$('clrTrack').onclick = () => { if (track.length && confirm('Effacer la trace ?')) { track = []; trackLine.setLatLngs([]); store.set('track', track); renderMenu(); } };
+
+const night = store.get('night', false);
+$('night').checked = night; document.body.classList.toggle('night', night);
+$('night').onchange = () => { document.body.classList.toggle('night', $('night').checked); store.set('night', $('night').checked); };
 
 function gpx() {
   let x = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav marine" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  if (mob) x += `<wpt lat="${mob.pt[0].toFixed(6)}" lon="${mob.pt[1].toFixed(6)}"><time>${new Date(mob.t).toISOString()}</time><name>MOB</name></wpt>\n`;
   if (route.length) x += '<rte><name>Route</name>\n' + route.map((p, i) => `<rtept lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"><name>WP${i + 1}</name></rtept>`).join('\n') + '\n</rte>\n';
   if (track.length) x += '<trk><name>Trace</name><trkseg>\n' + track.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] ? `<time>${new Date(p[2]).toISOString()}</time>` : ''}</trkpt>`).join('\n') + '\n</trkseg></trk>\n';
   return x + '</gpx>\n';
 }
 $('gpx').onclick = async () => {
-  if (!route.length && !track.length) { toast('Rien à exporter'); return; }
+  if (!route.length && !track.length && !mob) { toast('Rien à exporter'); return; }
   const blob = new Blob([gpx()], { type: 'application/gpx+xml' });
   try {
     const file = new File([blob], 'navigation.gpx', { type: 'application/gpx+xml' });
@@ -267,13 +614,15 @@ $('gpx').onclick = async () => {
   document.body.appendChild(a); a.click(); a.remove();
 };
 
-// ---- Garder l'écran allumé ----
+// ---------- Garder l'écran allumé ----------
 let wl = null;
 async function wake() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
-document.addEventListener('click', wake);
+document.addEventListener('click', () => { wake(); unlockAudio(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 
 setRec(rec);
+drawMob();
+drawAnchor();
 drawRoute();
 }
 </script>
